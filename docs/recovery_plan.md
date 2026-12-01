@@ -83,6 +83,28 @@ mean (judged sample plus the draw of 1,000 names), in both architectures.
 If R1 fails, the plain reading is that the loss minimum is close to the most this model
 family can do on this score, and the report says so.
 
+### Three versions of creativity (added 1 December, before running)
+
+Which version of the score to carry forward is open, and the working rule is to go with the
+one where post-training opens the largest gap over the lowest-loss model. So the loop above
+runs once per version, each with its own filter, and every checkpoint of every run is scored
+under all three:
+
+| Version | A name counts when it is novel, the judge accepts it, and |
+| --- | --- |
+| base | nothing more |
+| atypical | its 3-gram percentile is below 0.5: plausible without being the obvious string |
+| no splice | it is not the front of one training name joined to the back of another |
+
+These are the two originality versions from `scripts/sensitivity.py`, unchanged. The filter
+of each arm is the same rule with the student in place of the judge. With the unfiltered
+control that is four arms, 24 runs.
+
+Reported for each version: the rate at the starting checkpoint, the rate at round 64 of the
+arm trained for that version, and the difference. All three are shown whichever is largest.
+R1 to R4 are checked for each version against its own arm. Cost rises to about 35,000 judge
+calls at most, about $6.
+
 ## Cost
 
 12 runs × 7 checkpoints at up to 200 judge calls, plus the 10,000-name check: under 20,000
