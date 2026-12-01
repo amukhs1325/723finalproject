@@ -5,6 +5,7 @@
     python experiments/recovery.py score     # score the fine-tuned checkpoints (judge) -> results/recovery.csv
     python experiments/recovery.py big       # 10,000-name check of the reported checkpoints -> results/recovery_big.csv
     (score and big take --no-judge: 3-gram and student columns only, judge column left empty)
+    python experiments/recovery.py fresh     # creativity not counting copies of a run's own fine-tuning names
 
 Two experiments (experiments/bases.py): A starts from the overfit end of each large run,
 B from the lowest-loss checkpoint of each medium run. Two arms each:
@@ -255,12 +256,37 @@ def cmd_big(judge: bool = True) -> None:
                 "diversity"]].round(3).to_string(index=False))
 
 
+def cmd_fresh() -> None:
+    """For every fine-tuned checkpoint: the creativity rate counting only names that are NOT in the
+    run's own fine-tuning set. A model that memorized its 9,000 fine-tuning names scores as creative
+    (they are novel against the real training set) without having regained anything. No API calls."""
+    from cvl.estimate import PROVISIONAL_CUT, student_p_plausible
+    from cvl.scorer import default_scorer
+    from cvl.student import Student
+    from scripts.sensitivity import domain_rate, judged_checkpoints
+    scorer, student = default_scorer(), Student.load()
+    cut = scorer.judge_cut if scorer.judge_cut is not None else PROVISIONAL_CUT
+    table = pd.read_csv(OUT)
+    table = table[(table["temperature"] == 1.0) & (table["top_p"] == 1.0) & (table["n"] == 1000)]
+    rows = []
+    for r, n, t, idx, rating, probs in judged_checkpoints(table, scorer, student):
+        own = set(load_set(r.experiment, r.base_run, r.arm)[0])
+        mine = t["name"].isin(own).to_numpy()
+        q, y = student_p_plausible(probs, cut), (rating >= cut).astype(float)
+        fresh, fresh_se = domain_rate((~mine).astype(float), q, y, idx, n)
+        path = ROOT / "results" / "samples" / r.run / f"step{int(r.step)}_t1_p1_s0.txt"
+        names = path.read_text(encoding="utf-8").split("\n")[:-1]
+        rows.append({"run": r.run, "step": int(r.step), "creativity_fresh": fresh, "creativity_fresh_se": fresh_se,
+                     "own_copy_rate": float(np.mean([x in own for x in names]))})
+    pd.DataFrame(rows).to_csv(ROOT / "results" / "recovery_fresh.csv", index=False)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("stage", choices=["sets", "train", "score", "big"])
+    ap.add_argument("stage", choices=["sets", "train", "score", "big", "fresh"])
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--no-judge", action="store_true",
                     help="score and big: write the 3-gram and student columns only, and list what the judge still needs")
     args = ap.parse_args()
     {"sets": cmd_sets, "train": lambda: cmd_train(args.workers), "score": lambda: cmd_score(not args.no_judge),
-     "big": lambda: cmd_big(not args.no_judge)}[args.stage]()
+     "big": lambda: cmd_big(not args.no_judge), "fresh": cmd_fresh}[args.stage]()

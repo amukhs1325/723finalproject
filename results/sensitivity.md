@@ -10,24 +10,24 @@ run's own lowest-loss checkpoint. Mean of 3 seeds, standard error from sampling.
 
 | definition | size | rate at lowest loss | lowest-loss step | best step (mean of seeds) | best step is | held-out gap | SE | gap / SE | gap as % of rate |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| base (judge ≥ 3) | small | 0.719 | 1601 | 2050 | later | 0.005 | 0.013 | 0.389 | 0.724 |
-| base (judge ≥ 3) | medium | 0.700 | 976 | 1601 | later | -0.012 | 0.013 | -0.994 | -1.777 |
-| base (judge ≥ 3) | large | 0.692 | 464 | 221 | earlier | -0.008 | 0.013 | -0.570 | -1.111 |
-| judge ≥ 3.5 | small | 0.614 | 1601 | 5519 | later | -0.029 | 0.012 | -2.482 | -4.693 |
-| judge ≥ 3.5 | medium | 0.586 | 976 | 2050 | later | 0.021 | 0.014 | 1.466 | 3.515 |
-| judge ≥ 3.5 | large | 0.582 | 464 | 762 | later | 0.004 | 0.014 | 0.276 | 0.665 |
-| judge ≥ 4 | small | 0.553 | 1601 | 4309 | later | -0.018 | 0.015 | -1.197 | -3.338 |
-| judge ≥ 4 | medium | 0.530 | 976 | 2626 | later | 0.025 | 0.014 | 1.756 | 4.776 |
-| judge ≥ 4 | large | 0.518 | 464 | 762 | later | -0.000 | 0.015 | -0.014 | -0.042 |
-| far from training | small | 0.344 | 1601 | 762 | earlier | -0.007 | 0.012 | -0.605 | -2.132 |
-| far from training | medium | 0.309 | 976 | 172 | earlier | 0.013 | 0.013 | 0.981 | 4.086 |
-| far from training | large | 0.304 | 464 | 135 | earlier | 0.042 | 0.012 | 3.487 | 13.672 |
-| not a splice | small | 0.407 | 1601 | 976 | earlier | 0.025 | 0.013 | 1.907 | 6.110 |
-| not a splice | medium | 0.416 | 976 | 221 | earlier | 0.018 | 0.013 | 1.445 | 4.338 |
-| not a splice | large | 0.402 | 464 | 221 | earlier | 0.050 | 0.012 | 4.156 | 12.547 |
-| plausible but atypical | small | 0.367 | 1601 | 221 | earlier | 0.032 | 0.014 | 2.240 | 8.655 |
-| plausible but atypical | medium | 0.361 | 976 | 172 | earlier | 0.026 | 0.013 | 1.927 | 7.097 |
-| plausible but atypical | large | 0.357 | 464 | 221 | earlier | 0.028 | 0.013 | 2.151 | 7.946 |
+| base (judge ≥ 3) | small | 0.719 | 1601 | 2050 | later | 0.005 | 0.018 | 0.294 | 0.724 |
+| base (judge ≥ 3) | medium | 0.700 | 976 | 1601 | later | -0.012 | 0.017 | -0.721 | -1.777 |
+| base (judge ≥ 3) | large | 0.692 | 464 | 221 | earlier | -0.008 | 0.018 | -0.426 | -1.111 |
+| judge ≥ 3.5 | small | 0.614 | 1601 | 5519 | later | -0.029 | 0.016 | -1.857 | -4.693 |
+| judge ≥ 3.5 | medium | 0.586 | 976 | 2050 | later | 0.021 | 0.019 | 1.089 | 3.515 |
+| judge ≥ 3.5 | large | 0.582 | 464 | 762 | later | 0.004 | 0.019 | 0.204 | 0.665 |
+| judge ≥ 4 | small | 0.553 | 1601 | 4309 | later | -0.018 | 0.020 | -0.919 | -3.338 |
+| judge ≥ 4 | medium | 0.530 | 976 | 2626 | later | 0.025 | 0.019 | 1.311 | 4.776 |
+| judge ≥ 4 | large | 0.518 | 464 | 762 | later | -0.000 | 0.020 | -0.011 | -0.042 |
+| far from training | small | 0.344 | 1601 | 762 | earlier | -0.007 | 0.017 | -0.426 | -2.132 |
+| far from training | medium | 0.309 | 976 | 172 | earlier | 0.013 | 0.018 | 0.718 | 4.086 |
+| far from training | large | 0.304 | 464 | 135 | earlier | 0.042 | 0.017 | 2.450 | 13.672 |
+| not a splice | small | 0.407 | 1601 | 976 | earlier | 0.025 | 0.018 | 1.365 | 6.110 |
+| not a splice | medium | 0.416 | 976 | 221 | earlier | 0.018 | 0.018 | 1.011 | 4.338 |
+| not a splice | large | 0.402 | 464 | 221 | earlier | 0.050 | 0.018 | 2.865 | 12.547 |
+| plausible but atypical | small | 0.367 | 1601 | 221 | earlier | 0.032 | 0.019 | 1.679 | 8.655 |
+| plausible but atypical | medium | 0.361 | 976 | 172 | earlier | 0.026 | 0.018 | 1.405 | 7.097 |
+| plausible but atypical | large | 0.357 | 464 | 221 | earlier | 0.028 | 0.018 | 1.563 | 7.946 |
 | 3-gram plausibility | small | 0.736 | 1601 | 2050 | later | 0.014 | 0.011 | 1.272 | 1.947 |
 | 3-gram plausibility | medium | 0.727 | 976 | 762 | earlier | 0.004 | 0.011 | 0.378 | 0.596 |
 | 3-gram plausibility | large | 0.716 | 464 | 595 | later | -0.011 | 0.007 | -1.680 | -1.583 |

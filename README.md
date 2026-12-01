@@ -15,8 +15,11 @@ Human study below). Design and evidence are in `docs/evaluation_plan.md` and
 3 sizes × 3 seeds each, 504 checkpoints in `results/checkpoints.csv`, summarized in
 `results/summary.md` and drawn in `results/figures/grid_lstm.png` and `grid_transformer.png`
 (see LSTM runs and Transformer runs below). Those numbers use a provisional judge cut and get
-recomputed, at no API cost, when the scorer freezes. Next: the decoding sweep and recovery.
-Who does what, and by when, is in `docs/work_split.md`.
+recomputed, at no API cost, when the scorer freezes. The decoding sweep and the recovery
+experiments are done too (see Decoding sweep and recovery below, `results/recovery.md`). Still
+open: the third set of ratings and the freeze, a second rating round, the hand-labeled error
+analysis (`outputs/error_analysis/sheet.csv`) and the report. Who does what, and by when, is
+in `docs/work_split.md`.
 
 This repo prepares the fantasy-name data and scores generated names for creativity.
 Pretraining and post-training code plug into two calls:
@@ -103,7 +106,7 @@ What the nine runs show so far (provisional cut, scorer not frozen):
 | lowest validation loss (mean of 3 seeds) | 2.366 | 2.363 | 2.365 |
 | reached at step (median) | 1,601 | 976 | 464 |
 | creativity rate at that checkpoint | 0.719 | 0.700 | 0.692 |
-| held-out gap to the most creative step | +0.005 ± 0.013 | −0.012 ± 0.013 | −0.008 ± 0.013 |
+| held-out gap to the most creative step | +0.005 ± 0.018 | −0.012 ± 0.017 | −0.008 ± 0.018 |
 | exact copies at lowest loss → at step 40,000 | 3% → 11% | 4% → 66% | 4% → 92% |
 
 * All three sizes reach the same validation loss; a bigger model gets there sooner and
@@ -127,8 +130,8 @@ fixed before looking, and reports all of them in `results/sensitivity.md`
 * **Asking for more originality does, for two of the three ways we asked.** Requiring the name
   not to be a splice of two training names, or to be plausible to the judge while atypical
   under the 3-gram, moves the best checkpoint *before* the loss minimum for all three sizes,
-  with a positive held-out gap in all six cells (up to +0.050 ± 0.012, large, no splices).
-  Requiring the name to be far from every training name gave +0.042 ± 0.012 for the large
+  with a positive held-out gap in all six cells (up to +0.050 ± 0.018, large, no splices).
+  Requiring the name to be far from every training name gave +0.042 ± 0.017 for the large
   model at the one bar tried here, but that did not survive the check below.
 * **The score is not loss in disguise.** At the same validation loss, a slightly overfit
   checkpoint is more creative than an undertrained one (0.68 against 0.48 for the small model
@@ -151,9 +154,9 @@ seven steps, and also tries a graded score in which each creative name counts by
 (`results/originality.md`, `results/figures/originality_dial_lstm.png`). No API calls.
 
 * **Raising the bar does not open a steady gap.** Small: no gain at any bar. Medium: nothing
-  until +0.021 ± 0.010 at 2/5. Large: +0.029, +0.034, 0.000, +0.042, +0.002 at 1/5, 1/4, 2/7,
+  until +0.021 ± 0.013 at 2/5. Large: +0.029, +0.034, 0.000, +0.042, +0.002 at 1/5, 1/4, 2/7,
   1/3, 2/5. The bar that half of real held-out names clear (2/7) gives 0.00 for every size.
-* **The graded score shows no gap at all** (−0.003, −0.007, +0.003, each ± 0.004).
+* **The graded score shows no gap at all** (−0.003, −0.007, +0.003, each ± 0.009).
 * **The best step does drift earlier** as the bar rises, but the curves are flat enough near
   the top that stopping there gains nothing we can measure with three seeds.
 
@@ -192,7 +195,7 @@ small run took 20 minutes, a medium one an hour and a large one close to 5 hours
 | lowest validation loss (mean of 3 seeds) | 2.397 | 2.394 | 2.397 |
 | reached at step (median) | 2,626 | 762 | 464 |
 | creativity rate at that checkpoint | 0.710 | 0.717 | 0.710 |
-| held-out gap to the most creative step | −0.011 ± 0.013 | +0.010 ± 0.012 | −0.025 ± 0.013 |
+| held-out gap to the most creative step | −0.011 ± 0.018 | +0.010 ± 0.017 | −0.025 ± 0.018 |
 | exact copies at lowest loss → at step 40,000 | 4% → 8% | 4% → 60% | 4% → 88% |
 
 * **Same shape as the LSTM.** Creativity rises, sits on a plateau around the loss minimum and
@@ -201,18 +204,18 @@ small run took 20 minutes, a medium one an hour and a large one close to 5 hours
   validation loss at every size (about 2.365 against 2.396, far more than the spread between
   seeds), and its creativity rate at the lowest-loss checkpoint is 0.719 / 0.700 /
   0.692 against the transformer's 0.710 / 0.717 / 0.710. Each of those has a standard error
-  near 0.009, so the two are level.
+  near 0.012, so the two are level.
 
 **The pre-registered prediction mostly failed.** It said that the two originality-demanding
 definitions would peak before the loss minimum. Held-out gaps on the transformer:
 
 | | small | medium | large |
 | --- | --- | --- | --- |
-| not a splice | +0.033 ± 0.013 | −0.024 ± 0.010 | −0.029 ± 0.013 |
-| plausible but atypical | +0.054 ± 0.014 | −0.008 ± 0.010 | −0.014 ± 0.014 |
+| not a splice | +0.033 ± 0.018 | −0.024 ± 0.015 | −0.029 ± 0.018 |
+| plausible but atypical | +0.054 ± 0.019 | −0.008 ± 0.015 | −0.014 ± 0.019 |
 | same rows on the LSTM | | | |
-| not a splice | +0.025 ± 0.013 | +0.018 ± 0.013 | +0.050 ± 0.012 |
-| plausible but atypical | +0.032 ± 0.014 | +0.026 ± 0.013 | +0.028 ± 0.013 |
+| not a splice | +0.025 ± 0.018 | +0.018 ± 0.018 | +0.050 ± 0.018 |
+| plausible but atypical | +0.032 ± 0.019 | +0.026 ± 0.018 | +0.028 ± 0.018 |
 
 The small transformer agrees with the LSTM. The medium and large ones do not: stopping where
 the other seeds say is best gives the same rate or a lower one than stopping at the lowest
@@ -224,12 +227,75 @@ its minimum). "Far from training", which the first wording of the prediction als
 shows no gap either (−0.023, +0.008, −0.024). All eight definitions are in
 `results/sensitivity_transformer.md`.
 
+## Decoding sweep and recovery
+
+```bash
+python experiments/decoding.py           # temperature and top-p on 12 starting checkpoints -> results/decoding.csv
+python experiments/recovery.py sets      # fine-tuning sets from each model's own samples (no judge calls)
+python experiments/recovery.py train     # fine-tune both arms, 24 runs, minutes each
+python experiments/recovery.py score     # score the fine-tuned checkpoints -> results/recovery.csv
+python experiments/recovery.py big       # 10,000-name check of the reported checkpoints
+python experiments/recovery.py fresh     # creativity not counting a run's own fine-tuning names
+python scripts/summarize_recovery.py     # results/recovery.md and results/figures/recovery_plane.png
+```
+
+The proposal's second question was whether post-training recovers lost creativity better than
+decoding alone. The grids showed nothing is lost at the loss minimum, so the question is split
+(`docs/recovery_plan.md`, design and seven predictions committed before any run):
+
+* **A, recover.** Start from the overfit end of each large run (step 40,000, about 90% copies).
+* **B, improve.** Start from the lowest-loss checkpoint of each medium run.
+
+Each starting checkpoint gets a decoding sweep and two fine-tuning arms: on its own samples
+that are novel and that the student expects the judge to accept (filtered), and on the same
+number of its own samples as they come (unfiltered). The reported fine-tuned checkpoint is the
+one with the lowest loss on held-out names from its own fine-tuning set.
+
+| creativity rate, mean of 3 seeds | A · LSTM | A · transformer | B · LSTM | B · transformer |
+| --- | --- | --- | --- | --- |
+| starting checkpoint | 0.049 | 0.080 | 0.700 | 0.717 |
+| best decoding setting | 0.203 (temperature 1.5) | 0.218 (temperature 1.5) | 0.749 (top-p 0.95) | 0.777 (top-p 0.9) |
+| fine-tuned, unfiltered | 0.045 | 0.084 | 0.696 | 0.713 |
+| fine-tuned, filtered | 0.082 | 0.324 | 0.749 | 0.736 |
+| stopping early (same run, lowest loss) | 0.692 | 0.710 | | |
+
+Standard errors are 0.004 to 0.012 in A and about 0.012 in B.
+
+**What held and what did not** (full table in `results/recovery.md`):
+
+* **An overfit model is not rescued by decoding** (A3 held): the best setting reaches 0.20
+  to 0.22 against about 0.70 for stopping early.
+* **Nor by fine-tuning** (A2 held). At the reported checkpoint the filtered model reaches 0.08
+  (LSTM) and 0.32 (transformer). A1 failed: for the LSTM, temperature 1.5 beats it.
+* **Pushing fine-tuning further looks like recovery and mostly is not.** By step 3,200 the
+  filtered models score 0.59 and 0.65, but 42% and 57% of their samples are exact copies of
+  their own 9,000 fine-tuning names. Not counting those, creativity tops out at 0.23 (LSTM)
+  and 0.29 (transformer). The model swapped one memorized list for another.
+* **From the loss minimum, filtering helps a little and the unfiltered arm does nothing** (B2
+  held). At the reported checkpoint the gain is +0.049 ± 0.017 (LSTM) and +0.018 ± 0.017
+  (transformer) with validation loss up by 0.005 and 0.008, so B1 and B3 held for the LSTM
+  only and count as failed. Over the whole path the filtered arm sits +0.063 ± 0.007 and
+  +0.045 ± 0.007 above the unfiltered one while validation loss rises to 2.48 and 2.55; that
+  comparison was not planned, so it is exploratory.
+* **The gain is not a collapse** (B4 held): 7,219 and 7,404 distinct creative names in 10,000
+  samples against 6,962 and 6,980, and only 1% to 3% of samples repeat fine-tuning names.
+* **Top-p does as well as fine-tuning, for free**, and it also leaves the loss minimum behind:
+  at top-p 0.9 the model can no longer produce half of the real held-out names.
+
+![creativity against validation loss](results/figures/recovery_plane.png)
+
+**Standard errors, corrected 30 November.** Earlier tables gave only the error from judging 200
+names per checkpoint and left out the error of drawing 1,000 names. Every table here now
+includes both (`total_se` in `scripts/summarize_runs.py`). Gap errors went from about 0.013 to
+about 0.018. No conclusion changed; the post-hoc originality results are weaker than first
+stated (largest is 2.9 standard errors, not 4).
+
 ## Setup
 
 ```bash
 pip install -r requirements.txt   # numpy, pandas, matplotlib, sentence-transformers; rapidfuzz optional
 python scripts/prepare_data.py    # data/processed/{train,val,test}.txt + meta.json
-python -m pytest tests            # 40 tests
+python -m pytest tests            # 46 tests
 ```
 
 `scorer_config.json` is already committed (version 2). **Do not rerun `scripts/calibrate.py`**:
@@ -398,10 +464,13 @@ models/transformer.py   decoder-only transformer in the same three sizes
 training/train_lstm.py   trains one run or the whole grid, log-spaced checkpoints; its train_run
                    loop is shared by training/train_transformer.py
 scripts/           prepare_data, calibrate, sanity_check, human_tasks, eval_checkpoint, make_figures,
-                   summarize_runs, sensitivity, originality_dial, judge_pool, train_student, train_reference_lstm
+                   summarize_runs, sensitivity, originality_dial, judge_pool, train_student, train_reference_lstm,
+                   summarize_recovery, error_sheet
+experiments/       bases.py (starting checkpoints), decoding.py (temperature and top-p sweep),
+                   recovery.py (fine-tuning on the model's own filtered samples)
 results/           checkpoints.csv (one row per scored checkpoint), summary.md, figures/, samples/,
                    pool/ (names sent to the judge), student/ (student vs. judge), reference/ (fixture run)
 tests/             unit tests
 docs/              evaluation_plan.md (scorer design), judge_and_student.md (plausibility pipeline),
-                   work_split.md (who does what, dates)
+                   recovery_plan.md (decoding and recovery: design and predictions), work_split.md
 ```

@@ -119,7 +119,7 @@ def main(arch: str = "lstm") -> None:
                                                      idx, n)
         for key, col in FROM_TABLE.items():
             p = getattr(r, col)
-            row[key], row[key + "_se"] = p, math.sqrt(p * (1 - p) / n)
+            row[key], row[key + "_se"] = p, 0.0     # no judge involved; summarize() adds the error of drawing n names
         rows.append(row)
         s = t.iloc[idx]
         per_name.append(pd.DataFrame({"name": s["name"].to_numpy(), "judge": rating, "ngram_pct": s["plausibility"].to_numpy(),

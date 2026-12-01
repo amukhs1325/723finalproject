@@ -16,6 +16,12 @@ creativity at its own lowest-loss checkpoint. The run being scored never helps c
 step. The gap's standard error combines the two estimates' errors; the two checkpoints
 were sampled independently.
 
+Standard errors. `creativity_rate_se` in the table is only the error from judging 200 of a
+checkpoint's novel names. A checkpoint's rate also varies because 1,000 names is a finite
+draw. total_se() adds that binomial term, and every comparison between checkpoints uses it.
+(Until 30 November the summaries left it out, which made the gaps look about a third more
+certain than they were. No conclusion changed.)
+
 Creativity is the judge-based rate when every row has one, otherwise the scorer's own.
 """
 import sys
@@ -29,6 +35,12 @@ from cvl.data import ROOT  # noqa: E402
 from cvl.plots import split_run  # noqa: E402
 
 
+def total_se(c, judge_se, n):
+    """Standard error of a creativity rate: judge-sampling error plus the error of drawing n names."""
+    c = np.clip(np.asarray(c, dtype=float), 0, 1)
+    return np.sqrt(np.square(np.asarray(judge_se, dtype=float)) + c * (1 - c) / np.asarray(n, dtype=float))
+
+
 def summarize(df: pd.DataFrame) -> pd.DataFrame:
     d = df[(df["temperature"] == 1.0) & (df["top_p"] == 1.0) & df["step"].notna()].copy()
     keys = d["run"].map(split_run)
@@ -36,7 +48,7 @@ def summarize(df: pd.DataFrame) -> pd.DataFrame:
     d[["arch", "size", "run_seed"]] = pd.DataFrame(keys[keys.notna()].tolist(), index=d.index)
     judged = d["creativity_rate_judge"].notna().all()
     d["c"] = d["creativity_rate_judge"] if judged else d["creativity_rate"]
-    d["c_se"] = d["creativity_rate_se"].fillna(0) if judged else np.sqrt(d["creativity_rate"] * (1 - d["creativity_rate"]) / d["n"])
+    d["c_se"] = total_se(d["c"], d["creativity_rate_se"].fillna(0) if judged else 0.0, d["n"])
     rows = []
     for (arch, size), g in d.groupby(["arch", "size"]):
         for seed, run in g.groupby("run_seed"):
