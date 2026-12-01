@@ -1,14 +1,14 @@
-"""Decoding sweep and recovery: the tables, the check of each prediction, and the figure.
+"""Post-training from the lowest-loss checkpoints: the tables, the check of each prediction, the figure.
 
     python scripts/summarize_recovery.py     # writes results/recovery.md and results/figures/recovery_plane.png
 
-Reads results/checkpoints.csv (pretraining), results/decoding.csv, results/recovery.csv and,
-when it exists, results/recovery_big.csv. The design and the predictions it checks are in
-docs/recovery_plan.md, written before the runs.
+Reads results/checkpoints.csv and the sensitivity tables (pretraining), results/decoding.csv,
+results/recovery.csv, results/recovery_measures.csv and results/recovery_big.csv. The design
+and the predictions it checks are in docs/recovery_plan.md, written before the runs.
 
-Creativity is the judge-based rate when every row involved has one. Until then the 3-gram
-version is used and every table says so: that is a preview, not the test, because the
-predictions are about the judge-based rate.
+Three versions of creativity are carried side by side (base, atypical, no splice); see
+experiments/rounds.py for the rules. Standard errors include the judged sample and the draw
+of 1,000 names (scripts/summarize_runs.total_se).
 """
 import sys
 from pathlib import Path
@@ -20,261 +20,246 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from cvl.data import ROOT  # noqa: E402
 from cvl.plots import ARCH_NAMES, INK, MUTED, SERIES, plt  # noqa: E402
 from experiments.bases import bases  # noqa: E402
-from experiments.recovery import ARMS, best_decoding, load_set  # noqa: E402
+from experiments.recovery import VERSIONS, best_decoding  # noqa: E402
 from scripts.summarize_runs import md_table, total_se  # noqa: E402
 
 RESULTS = ROOT / "results"
-EXPERIMENTS = {"A": "A, recover: from the overfit end of the large runs",
-               "B": "B, improve: from the lowest-loss checkpoint of the medium runs"}
-ARM_NAMES = {"base": "starting checkpoint", "early_stopping": "early stopping (same run, lowest loss)",
-             "decoding": "best decoding setting", "unfiltered": "fine-tuned, unfiltered", "filtered": "fine-tuned, filtered"}
-COLORS = {"pretraining": MUTED, "temperature": SERIES["orange"], "unfiltered": SERIES["aqua"], "filtered": SERIES["blue"]}
+VERSION_NAMES = {"base": "base", "atypical": "plausible but atypical", "nosplice": "not a splice"}
+ARM_NAMES = {"base": "starting checkpoint (lowest loss)", "decoding": "best decoding setting",
+             "fixed_unfiltered": "first pass, unfiltered", "fixed_filtered": "first pass, filtered",
+             "rounds_unfiltered": "fresh samples, unfiltered", "rounds_base": "fresh samples, base filter",
+             "rounds_atypical": "fresh samples, atypical filter", "rounds_nosplice": "fresh samples, no-splice filter"}
+SENS_KEY = {"base": "base", "atypical": "atypical", "nosplice": "no_splice"}
 
 
-def with_score(d: pd.DataFrame, judged: bool) -> pd.DataFrame:
-    d = d.copy()
-    d["c"] = d["creativity_rate_judge"] if judged else d["creativity_rate_ngram"]
-    d["c_se"] = total_se(d["c"], d["creativity_rate_se"].fillna(0) if judged else 0.0, d["n"])
-    return d
+def mean_se(values, ses) -> tuple[float, float]:
+    """Mean of per-seed values and the standard error of that mean from the per-seed errors."""
+    values, ses = np.asarray(values, dtype=float), np.asarray(ses, dtype=float)
+    return float(values.mean()), float(np.sqrt((ses ** 2).sum()) / len(ses))
 
 
-def own_copies(rec: pd.DataFrame) -> pd.Series:
-    """Share of each row's samples that are exact copies of that run's own fine-tuning names."""
-    out = []
-    for r in rec.itertuples():
-        train, _ = load_set(r.experiment, r.base_run, r.arm)
-        path = RESULTS / "samples" / r.run / f"step{int(r.step)}_t1_p1_s0.txt"
-        names = path.read_text(encoding="utf-8").split("\n")[:-1]
-        out.append(float(np.mean([n in set(train) for n in names])) if names else float("nan"))
-    return pd.Series(out, index=rec.index)
+def pm(m: float, se: float) -> str:
+    return f"{m:.3f} ± {se:.3f}"
 
 
 def load() -> dict:
-    pre = pd.read_csv(RESULTS / "checkpoints.csv")
-    pre = pre[(pre["temperature"] == 1.0) & (pre["top_p"] == 1.0) & pre["step"].notna()]
-    dec, rec = pd.read_csv(RESULTS / "decoding.csv"), pd.read_csv(RESULTS / "recovery.csv")
-    big = pd.read_csv(RESULTS / "recovery_big.csv") if (RESULTS / "recovery_big.csv").exists() else None
     b = bases()
-    pre = pre[pre["run"].isin(b["run"])]
-    judged = all(t["creativity_rate_judge"].notna().all() for t in (pre, dec, rec) + ((big,) if big is not None else ()))
-    rec = with_score(rec, judged)
-    fresh = RESULTS / "recovery_fresh.csv"
-    if fresh.exists():                       # written by `experiments/recovery.py fresh`
-        rec = rec.merge(pd.read_csv(fresh), on=["run", "step"], how="left")
-        rec["fresh_se"] = total_se(rec["creativity_fresh"], rec["creativity_fresh_se"], rec["n"])
-    else:
-        rec["own_copy_rate"], rec["creativity_fresh"], rec["fresh_se"] = own_copies(rec), np.nan, np.nan
-    return {"pre": with_score(pre, judged), "dec": with_score(dec, judged), "rec": rec,
-            "big": with_score(big, judged) if big is not None else None, "bases": b, "judged": judged}
+    pre = pd.read_csv(RESULTS / "checkpoints.csv")
+    pre = pre[(pre["temperature"] == 1.0) & (pre["top_p"] == 1.0) & pre["step"].notna() & pre["run"].isin(b["run"])]
+    sens = pd.concat([pd.read_csv(RESULTS / f) for f in ("sensitivity.csv", "sensitivity_transformer.csv")])
+    sens = sens[sens["run"].isin(b["run"])]
+    rec, dec = pd.read_csv(RESULTS / "recovery.csv"), pd.read_csv(RESULTS / "decoding.csv")
+    meas, big = pd.read_csv(RESULTS / "recovery_measures.csv"), pd.read_csv(RESULTS / "recovery_big.csv")
+    for v in VERSIONS:
+        meas[v + "_tse"] = total_se(meas[v], meas[v + "_se"], meas["n"])
+        meas[v + "_unseen_tse"] = total_se(meas[v + "_unseen"], meas[v + "_unseen_se"], meas["n"])
+    rec = rec.merge(meas.drop(columns=["arm", "base_run", "n"]), on=["run", "step"], how="left")
+    dec["c"], dec["c_se"] = dec["creativity_rate_judge"], total_se(dec["creativity_rate_judge"], dec["creativity_rate_se"], dec["n"])
+    big["distinct"] = big["creativity_rate_judge"] * big["n"]
+    big["distinct_se"] = total_se(big["creativity_rate_judge"], big["creativity_rate_se"], big["n"]) * big["n"]
+    return {"bases": b, "pre": pre, "sens": sens, "rec": rec, "dec": dec, "meas": meas, "big": big}
 
 
-def arm_rows(t: dict) -> pd.DataFrame:
-    """One row per experiment, architecture, seed and arm: the reported checkpoint or setting of each."""
-    rows = []
-    pick = best_decoding(t["dec"].assign(creativity_rate_judge=t["dec"]["c"]))
-    for b in t["bases"].itertuples():
-        run = t["pre"][t["pre"]["run"] == b.run].set_index("step")
-        key = {"experiment": b.experiment, "arch": b.arch, "seed": b.seed, "base_run": b.run}
-
-        def add(arm, r, loss, setting="", own=float("nan"), fresh=float("nan"), fresh_se=float("nan")):
-            rows.append({**key, "arm": arm, "c": r["c"], "c_se": r["c_se"], "val_loss": loss, "copy_rate": r["copy_rate"],
-                         "own_copy_rate": own, "fresh": fresh, "fresh_se": fresh_se, "novel_rate": r["novel_rate"],
-                         "setting": setting})
-        add("base", run.loc[b.step], run.loc[b.step, "val_loss"])
-        if b.experiment == "A":
-            add("early_stopping", run.loc[b.best_step], run.loc[b.best_step, "val_loss"], f"step {b.best_step}")
-        p = pick[(pick["experiment"] == b.experiment) & (pick["run"] == b.run)].iloc[0]
-        d = t["dec"][(t["dec"]["run"] == b.run) & (t["dec"]["experiment"] == b.experiment) &
-                     (t["dec"]["temperature"] == p["temperature"]) & (t["dec"]["top_p"] == p["top_p"])].iloc[0]
-        add("decoding", d, d["val_loss_decoded"],
-            f"temperature {p['temperature']:g}" if p["top_p"] == 1.0 else f"top-p {p['top_p']:g}")
-        for arm in ARMS:
-            f = t["rec"][(t["rec"]["base_run"] == b.run) & (t["rec"]["experiment"] == b.experiment) &
-                         (t["rec"]["arm"] == arm) & t["rec"]["chosen"]].iloc[0]
-            add(arm, f, f["val_loss"], f"step {int(f['step'])}", f["own_copy_rate"], f["creativity_fresh"], f["fresh_se"])
-    out = pd.DataFrame(rows)
-    if t["big"] is not None:
-        g = t["big"].assign(distinct=t["big"]["c"] * t["big"]["n"], distinct_se=t["big"]["c_se"] * t["big"]["n"])
-        g = g.rename(columns={"run_seed": "seed"})[["experiment", "base_run", "arm", "distinct", "distinct_se"]]
-        out = out.merge(g, on=["experiment", "base_run", "arm"], how="left")
-    return out
+def start_rows(t: dict, arch: str) -> pd.DataFrame:
+    """The starting checkpoints of one architecture, with every measure."""
+    b = t["bases"][t["bases"]["arch"] == arch]
+    m = t["meas"][(t["meas"]["arm"] == "base") & t["meas"]["base_run"].isin(b["run"])]
+    return m.merge(t["pre"], on=["run", "step"], suffixes=("", "_pre"))
 
 
-def mean_of_seeds(g: pd.DataFrame) -> pd.Series:
-    k = len(g)
-    s = {"c": g["c"].mean(), "se": float(np.sqrt((g["c_se"] ** 2).sum()) / k), "val_loss": g["val_loss"].mean(),
-         "copy_rate": g["copy_rate"].mean(), "own_copy_rate": g["own_copy_rate"].mean(),
-         "fresh": g["fresh"].mean(), "fresh_se": float(np.sqrt((g["fresh_se"] ** 2).sum()) / k),
-         "novel_rate": g["novel_rate"].mean(), "setting": ", ".join(dict.fromkeys(g["setting"])) if g["setting"].any() else ""}
-    if "distinct" in g:
-        s["distinct"], s["distinct_se"] = g["distinct"].mean(), float(np.sqrt((g["distinct_se"] ** 2).sum()) / k)
-    return pd.Series(s)
+def reported(t: dict, arch: str, arm: str) -> pd.DataFrame:
+    r = t["rec"]
+    return r[(r["arch"] == arch) & (r["arm"] == arm) & r["reported"]]
 
 
-def curve_at(dec: pd.DataFrame, loss: float) -> tuple[float, float]:
-    """Creativity of the temperature curve at a given validation loss (the better of its two branches)."""
-    d = dec[dec["sweep"] == "temperature"].groupby("temperature")[["val_loss_decoded", "c", "c_se"]].mean()
-    k = len(dec["run_seed"].unique())
-    best = (-1.0, 0.0)
-    for branch in (d[d.index <= 1.0], d[d.index >= 1.0]):
-        branch = branch.sort_values("val_loss_decoded")
-        x = branch["val_loss_decoded"].to_numpy()
-        if len(x) < 2 or loss > x.max():
+def headline(t: dict, arch: str) -> pd.DataFrame:
+    """Every arm at its reported checkpoint, scored with the base version."""
+    rows, big = [], t["big"][t["big"]["arch"] == arch]
+
+    def distinct(arm):
+        g = big[big["arm"] == arm]
+        return f"{g['distinct'].mean():,.0f}" if len(g) else ""
+
+    s = start_rows(t, arch)
+    rows.append({"arm": ARM_NAMES["base"], "which": "", "creativity": pm(*mean_se(s["base"], s["base_tse"])),
+                 "not counting names it trained on": "", "validation loss": f"{s['val_loss'].mean():.3f}",
+                 "copies of training names": f"{s['copy_rate'].mean():.3f}", "copies of names it trained on": "",
+                 "student-only rate": f"{s['creativity_rate_student'].mean():.3f}",
+                 "distinct creative names in 10,000": distinct("base")})
+    d = t["dec"][t["dec"]["arch"] == arch]
+    pick = best_decoding(d)
+    g = pd.concat([d[(d["run"] == p.run) & (d["temperature"] == p.temperature) & (d["top_p"] == p.top_p)]
+                   for p in pick.itertuples()])
+    which = ", ".join(dict.fromkeys(f"temperature {p.temperature:g}" if p.top_p == 1.0 else f"top-p {p.top_p:g}"
+                                    for p in pick.itertuples()))
+    loss = "infinite (top-p)" if g["val_loss_decoded"].isna().any() else f"{g['val_loss_decoded'].mean():.3f}"
+    rows.append({"arm": ARM_NAMES["decoding"], "which": which, "creativity": pm(*mean_se(g["c"], g["c_se"])),
+                 "not counting names it trained on": "", "validation loss": loss,
+                 "copies of training names": f"{g['copy_rate'].mean():.3f}", "copies of names it trained on": "",
+                 "student-only rate": f"{g['creativity_rate_student'].mean():.3f}",
+                 "distinct creative names in 10,000": distinct("decoding")})
+    for arm in list(ARM_NAMES)[2:]:
+        g = reported(t, arch, arm)
+        if not len(g):
             continue
-        c = float(np.interp(loss, x, branch["c"]))
-        if c > best[0]:
-            best = (c, float(np.interp(loss, x, branch["c_se"])) / np.sqrt(k))
-    return best
-
-
-def predictions(t: dict, arms: pd.DataFrame, means: pd.DataFrame) -> pd.DataFrame:
-    def m(exp, arch, arm, col="c"):
-        return means.loc[(exp, arch, arm), col]
-
-    def diff(exp, arch, a, b):
-        d, se = m(exp, arch, a) - m(exp, arch, b), float(np.hypot(m(exp, arch, a, "se"), m(exp, arch, b, "se")))
-        return d, se
-
-    def show(d, se):
-        return f"{d:+.3f} ± {se:.3f}"
-
-    archs = [a for a in ARCH_NAMES if a in set(arms["arch"])]
-    rows = []
-
-    def record(pid, text, per_arch):
-        ok = all(v for v, _ in per_arch.values())
-        rows.append({"": pid, "prediction": text, "holds": "yes" if ok else "no",
-                     **{ARCH_NAMES[a]: s for a, (_, s) in per_arch.items()}})
-
-    out = {}
-    for a in archs:
-        ds = [diff("A", a, "filtered", other) for other in ("base", "unfiltered", "decoding")]
-        out[a] = (all(d > 2 * se for d, se in ds), "vs. start " + show(*ds[0]) + "; vs. unfiltered " + show(*ds[1]) +
-                  "; vs. decoding " + show(*ds[2]))
-    record("A1", "filtered fine-tuning beats the overfit start, the unfiltered arm and the best decoding setting", out)
-    out = {}
-    for a in archs:
-        d, se = diff("A", a, "filtered", "early_stopping")
-        out[a] = (d <= 2 * se, "filtered minus early stopping " + show(d, se))
-    record("A2", "it does not beat stopping early", out)
-    out = {}
-    for a in archs:
-        g = t["dec"][(t["dec"]["experiment"] == "A") & (t["dec"]["arch"] == a)].groupby(["temperature", "top_p"])["c"].mean()
-        early = m("A", a, "early_stopping")
-        out[a] = (g.max() < early - 0.10, f"best setting {g.max():.3f}, early stopping {early:.3f}")
-    record("A3", "no decoding setting gets an overfit model within 0.10 of its lowest-loss checkpoint", out)
-    out = {}
-    for a in archs:
-        d, se = diff("B", a, "filtered", "base")
-        dl = m("B", a, "filtered", "val_loss") - m("B", a, "base", "val_loss")
-        out[a] = (d > 2 * se and dl > 0, f"creativity {show(d, se)}, validation loss {dl:+.3f}")
-    record("B1", "filtered fine-tuning from the loss minimum raises creativity and validation loss", out)
-    out = {}
-    for a in archs:
-        d, se = diff("B", a, "unfiltered", "base")
-        out[a] = (d <= 2 * se, "unfiltered minus start " + show(d, se))
-    record("B2", "unfiltered fine-tuning does not raise creativity", out)
-    out = {}
-    for a in archs:
-        loss = m("B", a, "filtered", "val_loss")
-        c, se = curve_at(t["dec"][(t["dec"]["experiment"] == "B") & (t["dec"]["arch"] == a)], loss)
-        d, dse = m("B", a, "filtered") - c, float(np.hypot(m("B", a, "filtered", "se"), se))
-        out[a] = (c >= 0 and d > 2 * dse, f"at loss {loss:.3f}: filtered minus temperature curve " + show(d, dse))
-    record("B3", "at equal validation loss the filtered model beats the temperature curve", out)
-    if "distinct" in means:
-        out = {}
-        for a in archs:
-            f, b = m("B", a, "filtered", "distinct"), m("B", a, "base", "distinct")
-            se = float(np.hypot(m("B", a, "filtered", "distinct_se"), m("B", a, "base", "distinct_se")))
-            out[a] = (f >= b - 2 * se, f"distinct creative names in 10,000: {f:,.0f} against {b:,.0f} (± {se:,.0f})")
-        record("B4", "the gain is not a collapse onto few names", out)
+        rows.append({"arm": ARM_NAMES[arm], "which": ", ".join(dict.fromkeys(f"step {int(x)}" for x in g["step"])),
+                     "creativity": pm(*mean_se(g["base"], g["base_tse"])),
+                     "not counting names it trained on": pm(*mean_se(g["base_unseen"], g["base_unseen_tse"])),
+                     "validation loss": f"{g['val_loss'].mean():.3f}",
+                     "copies of training names": f"{g['copy_rate'].mean():.3f}",
+                     "copies of names it trained on": f"{g['trained_on_rate'].mean():.3f}",
+                     "student-only rate": f"{g['creativity_rate_student'].mean():.3f}",
+                     "distinct creative names in 10,000": distinct(arm)})
     return pd.DataFrame(rows)
 
 
-def path_section(t: dict) -> list[str]:
-    """Every fine-tuning checkpoint, not only the reported one. Exploratory: the plan named one checkpoint."""
-    rec, md = t["rec"], ["## The whole fine-tuning path", "",
-                         "Not the planned comparison: the plan reports one checkpoint per run, chosen by held-out loss, and",
-                         "that rule turned out to stop within 50 to 200 steps. These tables show what happens further on.",
-                         "\"Without its own names\" is the creativity rate when exact copies of the run's own 9,000",
-                         "fine-tuning names do not count. Mean of 3 seeds.", ""]
-    for exp in EXPERIMENTS:
-        for arch in [a for a in ARCH_NAMES if a in set(rec["arch"])]:
-            base = t["pre"].merge(t["bases"][(t["bases"]["experiment"] == exp) & (t["bases"]["arch"] == arch)][["run", "step"]],
-                                  on=["run", "step"])
-            rows = [{"step": 0, "validation loss": base["val_loss"].mean(), "filtered: creativity": base["c"].mean(),
-                     "filtered: without its own names": base["c"].mean(), "filtered: copies of its own names": 0.0,
-                     "filtered: copies of training names": base["copy_rate"].mean(),
-                     "unfiltered: creativity": base["c"].mean()}]
-            g = rec[(rec["experiment"] == exp) & (rec["arch"] == arch)]
-            f, u = (g[g["arm"] == arm].groupby("step").mean(numeric_only=True) for arm in ("filtered", "unfiltered"))
-            for step in f.index:
-                rows.append({"step": int(step), "validation loss": f.loc[step, "val_loss"],
-                             "filtered: creativity": f.loc[step, "c"],
-                             "filtered: without its own names": f.loc[step, "creativity_fresh"],
-                             "filtered: copies of its own names": f.loc[step, "own_copy_rate"],
-                             "filtered: copies of training names": f.loc[step, "copy_rate"],
-                             "unfiltered: creativity": u.loc[step, "c"]})
-            md += [f"**{exp} · {ARCH_NAMES[arch]}**", "", md_table(pd.DataFrame(rows)), ""]
-            k = len(g["run_seed"].unique())
-            fm, um = g[g["arm"] == "filtered"], g[g["arm"] == "unfiltered"]
-            d = fm["c"].mean() - um["c"].mean()
-            se = float(np.hypot(np.sqrt((fm["c_se"] ** 2).sum()) / len(fm), np.sqrt((um["c_se"] ** 2).sum()) / len(um)))
-            db = fm["c"].mean() - base["c"].mean()
-            seb = float(np.hypot(np.sqrt((fm["c_se"] ** 2).sum()) / len(fm), np.sqrt((base["c_se"] ** 2).sum()) / k))
-            md += [f"Averaged over all {len(f)} checkpoints: filtered minus unfiltered {d:+.3f} ± {se:.3f}; "
-                   f"filtered minus the starting checkpoint {db:+.3f} ± {seb:.3f}.", ""]
-    return md
+def gains(t: dict) -> pd.DataFrame:
+    """For each version: the starting rate, the rate at the last round of the arm trained for it, the gain."""
+    rows = []
+    for v in VERSIONS:
+        for arch in [a for a in ARCH_NAMES if a in set(t["bases"]["arch"])]:
+            s, g = start_rows(t, arch), reported(t, arch, f"rounds_{v}")
+            if not len(g):
+                continue
+            (a, a_se), (b, b_se) = mean_se(s[v], s[v + "_tse"]), mean_se(g[v], g[v + "_tse"])
+            u, u_se = mean_se(g[v + "_unseen"], g[v + "_unseen_tse"])
+            gain, gain_se = b - a, float(np.hypot(a_se, b_se))
+            rows.append({"version": VERSION_NAMES[v], "architecture": ARCH_NAMES[arch], "at the lowest-loss checkpoint": a,
+                         "after 64 rounds": b, "gain": gain, "SE": gain_se, "gain / SE": gain / gain_se,
+                         "gain as % of start": 100 * gain / a,
+                         "gain not counting names it trained on": u - a,
+                         "validation loss before": s["val_loss"].mean(), "validation loss after": g["val_loss"].mean(),
+                         "_v": v, "_arch": arch, "_unseen_se": float(np.hypot(a_se, u_se))})
+    return pd.DataFrame(rows)
+
+
+def cross(t: dict, arch: str) -> pd.DataFrame:
+    """Each arm's last round scored under each version (rows: what it was trained for)."""
+    s = start_rows(t, arch)
+    rows = [{"arm": ARM_NAMES["base"], **{VERSION_NAMES[v]: s[v].mean() for v in VERSIONS}}]
+    for arm in ("rounds_unfiltered", "rounds_base", "rounds_atypical", "rounds_nosplice"):
+        g = reported(t, arch, arm)
+        if len(g):
+            rows.append({"arm": ARM_NAMES[arm], **{VERSION_NAMES[v]: g[v].mean() for v in VERSIONS}})
+    return pd.DataFrame(rows)
+
+
+def curves(t: dict, arch: str, arm: str, v: str) -> pd.DataFrame:
+    s = start_rows(t, arch)
+    g = t["rec"][(t["rec"]["arch"] == arch) & (t["rec"]["arm"] == arm)].groupby("step").mean(numeric_only=True)
+    rows = [{"round": 0, "step": 0, "creativity": s[v].mean(), "not counting names it trained on": s[v].mean(),
+             "validation loss": s["val_loss"].mean(), "copies of training names": s["copy_rate"].mean(),
+             "copies of names it trained on": 0.0, "student-only rate (base)": s["creativity_rate_student"].mean(),
+             "judge rate (base)": s["base"].mean()}]
+    for step in g.index:
+        rows.append({"round": int(step) // 50, "step": int(step), "creativity": g.loc[step, v],
+                     "not counting names it trained on": g.loc[step, v + "_unseen"], "validation loss": g.loc[step, "val_loss"],
+                     "copies of training names": g.loc[step, "copy_rate"],
+                     "copies of names it trained on": g.loc[step, "trained_on_rate"],
+                     "student-only rate (base)": g.loc[step, "creativity_rate_student"], "judge rate (base)": g.loc[step, "base"]})
+    return pd.DataFrame(rows)
+
+
+def predictions(t: dict, gain: pd.DataFrame) -> pd.DataFrame:
+    archs = [a for a in ARCH_NAMES if a in set(t["bases"]["arch"])]
+    rows = []
+
+    def record(pid, text, per_arch):
+        rows.append({"": pid, "prediction": text, "holds": "yes" if all(ok for ok, _ in per_arch.values()) else "no",
+                     **{ARCH_NAMES[a]: s for a, (_, s) in per_arch.items()}})
+
+    for v in VERSIONS:
+        tag, g = f" ({VERSION_NAMES[v]})", gain[gain["_v"] == v].set_index("_arch")
+        if not len(g):
+            continue
+        record("R1" + tag, "after 64 rounds the filtered arm is more creative than the start, with higher validation loss",
+               {a: (g.loc[a, "gain"] > 2 * g.loc[a, "SE"] and g.loc[a, "validation loss after"] > g.loc[a, "validation loss before"],
+                    f"gain {g.loc[a, 'gain']:+.3f} ± {g.loc[a, 'SE']:.3f}, loss {g.loc[a, 'validation loss before']:.3f} to "
+                    f"{g.loc[a, 'validation loss after']:.3f}") for a in archs})
+        if v == "base":
+            out = {}
+            for a in archs:
+                d = t["dec"][t["dec"]["arch"] == a]
+                pick = best_decoding(d)
+                dd = pd.concat([d[(d["run"] == p.run) & (d["temperature"] == p.temperature) & (d["top_p"] == p.top_p)]
+                                for p in pick.itertuples()])
+                (c, c_se), r = mean_se(dd["c"], dd["c_se"]), reported(t, a, "rounds_base")
+                m, m_se = mean_se(r["base"], r["base_tse"])
+                out[a] = (m - c > 2 * np.hypot(c_se, m_se), f"{m:.3f} against {c:.3f} (± {np.hypot(c_se, m_se):.3f})")
+            record("R2" + tag, "it is more creative than the best decoding setting", out)
+        out = {}
+        for a in archs:
+            s, u = start_rows(t, a), reported(t, a, "rounds_unfiltered")
+            (x, x_se), (y, y_se) = mean_se(s[v], s[v + "_tse"]), mean_se(u[v], u[v + "_tse"])
+            out[a] = (y - x <= 2 * np.hypot(x_se, y_se), f"unfiltered minus start {y - x:+.3f} ± {np.hypot(x_se, y_se):.3f}")
+        record("R3" + tag, "the unfiltered arm is not more creative than the start", out)
+        out = {}
+        for a in archs:
+            ok = g.loc[a, "gain not counting names it trained on"] > 2 * g.loc[a, "_unseen_se"]
+            text = f"unseen-only gain {g.loc[a, 'gain not counting names it trained on']:+.3f} ± {g.loc[a, '_unseen_se']:.3f}"
+            big = t["big"][t["big"]["arch"] == a]
+            f, b = big[big["arm"] == f"rounds_{v}"], big[big["arm"] == "base"]
+            if v == "base" and len(f) and len(b):
+                se = float(np.hypot(*(np.sqrt((x["distinct_se"] ** 2).sum()) / len(x) for x in (f, b))))
+                ok = ok and f["distinct"].mean() >= b["distinct"].mean() - 2 * se
+                text += f"; distinct creative names in 10,000: {f['distinct'].mean():,.0f} against {b['distinct'].mean():,.0f}"
+            out[a] = (ok, text)
+        record("R4" + tag, "the gain survives the guards", out)
+    out = {}
+    for a in archs:
+        r = t["rec"][(t["rec"]["arch"] == a) & (t["rec"]["step"] == 3200)]
+        f, n = r[r["arm"] == "fixed_filtered"], r[r["arm"] == "rounds_base"]
+        if len(f) and len(n):
+            (x, x_se), (y, y_se) = mean_se(f["base"], f["base_tse"]), mean_se(n["base"], n["base_tse"])
+            out[a] = (y - x > 2 * np.hypot(x_se, y_se), f"{y:.3f} against {x:.3f} (± {np.hypot(x_se, y_se):.3f})")
+    if out:
+        record("R5", "fresh samples end higher than the first pass at the same step (3,200)", out)
+    return pd.DataFrame(rows)
 
 
 def figure(t: dict, out: Path) -> Path:
-    """Creativity against validation loss: the pretraining path, the temperature curve, both fine-tuning paths."""
+    """One row per version, one column per architecture: the version's rate against validation loss."""
     archs = [a for a in ARCH_NAMES if a in set(t["bases"]["arch"])]
-    fig, axes = plt.subplots(2, len(archs), figsize=(4.4 * len(archs) + 0.6, 7.4), squeeze=False,
-                             gridspec_kw={"hspace": 0.28, "wspace": 0.12}, sharey=True)
-    for i, exp in enumerate(EXPERIMENTS):
+    fig, axes = plt.subplots(len(VERSIONS), len(archs), figsize=(4.6 * len(archs) + 0.6, 3.3 * len(VERSIONS) + 0.4),
+                             squeeze=False, sharey=True, gridspec_kw={"hspace": 0.3, "wspace": 0.1})
+    for i, v in enumerate(VERSIONS):
         for j, arch in enumerate(archs):
             ax = axes[i, j]
             ax.grid(color="#E6E6E6", linewidth=0.6)
             ax.set_axisbelow(True)
-            b = t["bases"][(t["bases"]["experiment"] == exp) & (t["bases"]["arch"] == arch)]
-            pre = t["pre"][t["pre"]["run"].isin(b["run"])].groupby("step")[["val_loss", "c"]].mean()
-            start = pre.loc[b["step"].iloc[0]] if exp == "A" else t["pre"][t["pre"]["run"].isin(b["run"])].merge(
-                b[["run", "step"]], on=["run", "step"])[["val_loss", "c"]].mean()
-            ax.plot(pre["val_loss"], pre["c"], color=COLORS["pretraining"], linewidth=1.6, label="pretraining checkpoints")
-            dec = t["dec"][(t["dec"]["experiment"] == exp) & (t["dec"]["arch"] == arch) & (t["dec"]["sweep"] == "temperature")]
-            d = dec.groupby("temperature")[["val_loss_decoded", "c"]].mean()
-            ax.plot(d["val_loss_decoded"], d["c"], "-o", color=COLORS["temperature"], linewidth=1.8, markersize=3.5,
-                    label="temperature 0.5 to 1.5")
-            xs = [start["val_loss"]]
-            for arm in ("unfiltered", "filtered"):
-                f = t["rec"][(t["rec"]["experiment"] == exp) & (t["rec"]["arch"] == arch) & (t["rec"]["arm"] == arm)]
-                path = f.groupby("step")[["val_loss", "c"]].mean().sort_index()
-                x, y = [start["val_loss"]] + path["val_loss"].tolist(), [start["c"]] + path["c"].tolist()
-                ax.plot(x, y, "-o", color=COLORS[arm], linewidth=2, markersize=3.5, label=f"fine-tuned, {arm}")
-                if arm == "filtered" and f["creativity_fresh"].notna().all():
-                    fresh = f.groupby("step")[["val_loss", "creativity_fresh"]].mean().sort_index()
-                    ax.plot([start["val_loss"]] + fresh["val_loss"].tolist(), [start["c"]] + fresh["creativity_fresh"].tolist(),
-                            color=COLORS[arm], linewidth=1.6, linestyle=(0, (4, 2)),
-                            label="filtered, not counting its own fine-tuning names")
-                picked = f[f["chosen"]][["val_loss", "c"]].mean()
-                ax.plot(picked["val_loss"], picked["c"], "o", color=COLORS[arm], markersize=9, markeredgecolor="white",
-                        markeredgewidth=1.5, zorder=6)
+            s = start_rows(t, arch)
+            x0, y0 = s["val_loss"].mean(), s[v].mean()
+            pre = t["sens"][t["sens"]["run"].isin(s["run"])].groupby("step")[["val_loss", SENS_KEY[v]]].mean()
+            ax.plot(pre["val_loss"], pre[SENS_KEY[v]], color=MUTED, linewidth=1.6, label="pretraining checkpoints")
+            xs = [x0]
+            if v == "base":
+                d = t["dec"][(t["dec"]["arch"] == arch) & (t["dec"]["sweep"] == "temperature")]
+                d = d.groupby("temperature")[["val_loss_decoded", "c"]].mean()
+                ax.plot(d["val_loss_decoded"], d["c"], "-o", color=SERIES["orange"], linewidth=1.6, markersize=3,
+                        label="temperature 0.5 to 1.5")
+            for arm, color, label in (("rounds_unfiltered", SERIES["aqua"], "post-trained, unfiltered"),
+                                      (f"rounds_{v}", SERIES["blue"], "post-trained for this version")):
+                g = t["rec"][(t["rec"]["arch"] == arch) & (t["rec"]["arm"] == arm)].groupby("step").mean(numeric_only=True)
+                if not len(g):
+                    continue
+                x = [x0] + g["val_loss"].tolist()
+                ax.plot(x, [y0] + g[v].tolist(), "-o", color=color, linewidth=2, markersize=3.5, label=label)
+                if arm != "rounds_unfiltered":
+                    ax.plot(x, [y0] + g[v + "_unseen"].tolist(), color=color, linewidth=1.5, linestyle=(0, (4, 2)),
+                            label="same, not counting names it trained on")
                 xs += x
-            ax.plot(start["val_loss"], start["c"], "o", color=INK, markersize=8, zorder=7)
-            ax.annotate("start", (start["val_loss"], start["c"]), textcoords="offset points", xytext=(7, -12),
-                        fontsize=8.5, color=INK)
-            lo, hi = min(min(xs), pre["val_loss"].min()), max(max(xs), start["val_loss"])
-            pad = 0.08 * (hi - lo) + 0.02
-            ax.set_xlim(lo - pad, hi + pad)
+            ax.plot(x0, y0, "o", color=INK, markersize=8, zorder=7)
+            ax.annotate("lowest loss", (x0, y0), textcoords="offset points", xytext=(8, -13), fontsize=8.5, color=INK)
+            pad = 0.06 * (max(xs) - min(xs)) + 0.01
+            ax.set_xlim(min(xs) - pad, max(xs) + pad)
             ax.set_ylim(0, 1)
-            ax.set_title(f"{exp} · {ARCH_NAMES[arch]} · {b['size'].iloc[0]}", loc="left", fontsize=10, color=INK)
-            ax.set_xlabel("validation loss (nats per symbol)")
+            ax.set_title(f"{VERSION_NAMES[v]} · {ARCH_NAMES[arch]}", loc="left", fontsize=10, color=INK)
+            if i == len(VERSIONS) - 1:
+                ax.set_xlabel("validation loss (nats per symbol)")
             if j == 0:
-                ax.set_ylabel("creativity rate" + ("" if t["judged"] else " (3-gram version)"))
-            if i == 1 and j == 0:               # the lower panels are empty below 0.4
-                ax.legend(frameon=False, fontsize=8, loc="lower left", title="large dot: reported checkpoint",
-                          title_fontsize=8)
+                ax.set_ylabel("creativity rate")
+            if i == 0 and j == 0:
+                ax.legend(frameon=False, fontsize=8, loc="lower right")
     fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
     return out
@@ -282,49 +267,35 @@ def figure(t: dict, out: Path) -> Path:
 
 def main() -> None:
     t = load()
-    arms = arm_rows(t)
-    means = arms.groupby(["experiment", "arch", "arm"]).apply(mean_of_seeds, include_groups=False)
-    note = ("Creativity is the judge-based rate." if t["judged"] else
-            "**Preview.** Judge ratings for these samples are not in yet, so creativity here is the 3-gram version. "
-            "The predictions are about the judge-based rate; rerun this script once the judge columns are filled.")
-    md = ["# Decoding sweep and recovery", "",
+    archs = [a for a in ARCH_NAMES if a in set(t["bases"]["arch"])]
+    gain = gains(t)
+    md = ["# Post-training from the lowest-loss checkpoint", "",
           "Regenerate with `python scripts/summarize_recovery.py`. Design and predictions: `docs/recovery_plan.md`,",
-          "written before these runs. " + note, "",
-          "Each number is the mean of 3 seeds; ± is its standard error (the judged sample plus the draw of 1,000 names).",
-          "The fine-tuned checkpoint",
-          "is the one with the lowest loss on its own held-out fine-tuning names, and the decoding setting is",
-          "the one the other two seeds score highest.", ""]
-    for exp, title in EXPERIMENTS.items():
-        md += [f"## Experiment {title}", ""]
-        rows = []
-        for arch in [a for a in ARCH_NAMES if a in set(arms["arch"])]:
-            for arm in ARM_NAMES:
-                if (exp, arch, arm) not in means.index:
-                    continue
-                r = means.loc[(exp, arch, arm)]
-                row = {"architecture": ARCH_NAMES[arch], "arm": ARM_NAMES[arm], "which": r["setting"],
-                       "creativity": f"{r['c']:.3f} ± {r['se']:.3f}",
-                       "validation loss": "infinite (top-p)" if pd.isna(r["val_loss"]) else f"{r['val_loss']:.3f}",
-                       "copies of training names": f"{r['copy_rate']:.3f}",
-                       "copies of its own fine-tuning names": "" if pd.isna(r["own_copy_rate"]) else f"{r['own_copy_rate']:.3f}",
-                       "creativity without those": "" if pd.isna(r["fresh"]) else f"{r['fresh']:.3f} ± {r['fresh_se']:.3f}",
-                       "novel": f"{r['novel_rate']:.3f}"}
-                if "distinct" in r and not pd.isna(r["distinct"]):
-                    row["distinct creative names in 10,000"] = f"{r['distinct']:,.0f}"
-                rows.append(row)
-        md += [md_table(pd.DataFrame(rows).fillna("")), ""]
-    md += ["## The predictions", "",
-           "A difference counts if it exceeds two standard errors, in both architectures.", "",
-           md_table(predictions(t, arms, means).fillna("")), ""]
-    md += path_section(t)
-    sets = pd.read_csv(RESULTS / "recovery" / "sets.csv")
-    sets = sets.merge(t["bases"][["experiment", "run", "arch"]], on=["experiment", "run"])
-    g = sets.groupby(["experiment", "arch"])[["draws", "pass_rate", "set_size", "unfiltered_distinct"]].mean().reset_index()
-    md += ["## Fine-tuning sets", "",
-           "Names drawn from the starting checkpoint, the share that passed the filter, and how many distinct",
-           "names the unfiltered arm's equally sized set holds. Mean of 3 seeds.", "", md_table(g), ""]
+          "written before these runs. Starting point: the lowest-loss checkpoint of each medium run, both",
+          "architectures. Every number is the mean of 3 seeds; ± is its standard error (the judged sample plus the",
+          "draw of 1,000 names). The judge cut is provisional (3.0) until the scorer freezes.", "",
+          "## How much does post-training add, under each version of creativity?", "",
+          "Each row is the arm trained for that version, scored under that version, after 64 rounds of fresh",
+          "samples (3,200 steps).", "",
+          md_table(gain[[c for c in gain.columns if not c.startswith("_")]]), ""]
+    for arch in archs:
+        md += [f"**Every arm's last round under every version, {ARCH_NAMES[arch]}** (rows: what it was trained for)", "",
+               md_table(cross(t, arch)), ""]
+    md += ["## Every arm under the base version", "",
+           "The reported checkpoint is the last round for the fresh-sample arms, and the lowest held-out loss for",
+           "the first pass. The decoding setting is the one the other two seeds score highest.", ""]
+    for arch in archs:
+        md += [f"**{ARCH_NAMES[arch]}**", "", md_table(headline(t, arch)), ""]
+    md += ["## The predictions", "", "A difference counts if it exceeds two standard errors, in both architectures.", "",
+           md_table(predictions(t, gain).fillna("")), "",
+           "## Round by round", "",
+           "The arm trained for each version, scored under that version. The last two columns compare what the",
+           "student (which chose the training names) says about the base rate with what the judge says.", ""]
+    for v in VERSIONS:
+        for arch in archs:
+            if len(reported(t, arch, f"rounds_{v}")):
+                md += [f"**{VERSION_NAMES[v]} · {ARCH_NAMES[arch]}**", "", md_table(curves(t, arch, f"rounds_{v}", v)), ""]
     (RESULTS / "recovery.md").write_text("\n".join(md), encoding="utf-8")
-    arms.to_csv(RESULTS / "recovery_arms.csv", index=False)
     print("\n".join(md))
     print(figure(t, RESULTS / "figures" / "recovery_plane.png"))
 

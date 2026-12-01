@@ -87,3 +87,36 @@ def test_larger_samples_get_their_own_file():
     a = sample_file(Path("s"), "run", Path("step50.pt"), 1.0, 1.0, 0, 1000)
     b = sample_file(Path("s"), "run", Path("step50.pt"), 1.0, 1.0, 0, 10000)
     assert a.name == "step50_t1_p1_s0.txt" and b.name == "step50_t1_p1_s0_n10000.txt"
+
+
+def test_rounds_train_on_fresh_names_and_never_reuse_one(tiny, tmp_path):
+    from cvl.sampling import load_checkpoint
+    from experiments.rounds import post_train, used_before
+    seen = set(NAMES)
+    keep = lambda names: [n for n in dict.fromkeys(names) if n not in seen and len(n) >= 3]  # noqa: E731
+    out = post_train(tiny, "lstm", seed=0, out=tmp_path / "r", keep=keep, rounds=4, samples=300, steps=5, save=[1, 4],
+                     val=NAMES[:8], real_train=NAMES[:40], extra_meta={"arm": "rounds_base"})
+    log, per_round = pd.read_csv(out / "log.csv"), pd.read_csv(out / "rounds.csv")
+    assert log["step"].tolist() == [5, 20] and log["round"].tolist() == [1, 4]
+    assert per_round["round"].tolist() == [1, 2, 3, 4] and (per_round["new"] <= per_round["passed"]).all()
+    used = pd.read_csv(out / "used.csv.gz", keep_default_na=False)
+    assert used["name"].is_unique and not set(used["name"]) & seen          # a name earns its place once
+    assert len(used) == per_round["new"].sum()
+    assert used_before(out, 5, steps=5) == set(used[used["round"] == 1]["name"])
+    assert used_before(out, 20, steps=5) == set(used["name"])
+    model = load_checkpoint(out / "step20.pt")
+    assert model.meta["round"] == 4 and model.meta["base_step"] == 120 and model.meta["arm"] == "rounds_base"
+    # the control trains on the draws as they come
+    raw = post_train(tiny, "lstm", seed=0, out=tmp_path / "u", keep=None, rounds=2, samples=300, steps=5, save=[2],
+                     val=NAMES[:8], real_train=NAMES[:40])
+    r = pd.read_csv(raw / "rounds.csv")
+    assert (r["passed"] == r["drawn"]).all()
+
+
+def test_each_version_keeps_what_its_rule_says():
+    from experiments.rounds import passes
+    t = pd.DataFrame({"novel": [True, True, True, False], "gate_ok": [True, True, False, True],
+                      "plausibility": [0.2, 0.9, 0.2, 0.2], "splice": [True, False, False, False]})
+    assert passes(t, "base").tolist() == [True, True, False, False]
+    assert passes(t, "atypical").tolist() == [True, False, False, False]
+    assert passes(t, "nosplice").tolist() == [False, True, False, False]

@@ -1,40 +1,74 @@
-# Decoding sweep and recovery
+# Post-training from the lowest-loss checkpoint
 
 Regenerate with `python scripts/summarize_recovery.py`. Design and predictions: `docs/recovery_plan.md`,
-written before these runs. Creativity is the judge-based rate.
+written before these runs. Starting point: the lowest-loss checkpoint of each medium run, both
+architectures. Every number is the mean of 3 seeds; ± is its standard error (the judged sample plus the
+draw of 1,000 names). The judge cut is provisional (3.0) until the scorer freezes.
 
-Each number is the mean of 3 seeds; ± is its standard error (the judged sample plus the draw of 1,000 names).
-The fine-tuned checkpoint
-is the one with the lowest loss on its own held-out fine-tuning names, and the decoding setting is
-the one the other two seeds score highest.
+## How much does post-training add, under each version of creativity?
 
-## Experiment A, recover: from the overfit end of the large runs
+Each row is the arm trained for that version, scored under that version, after 64 rounds of fresh
+samples (3,200 steps).
 
-| architecture | arm | which | creativity | validation loss | copies of training names | copies of its own fine-tuning names | creativity without those | novel | distinct creative names in 10,000 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| LSTM | starting checkpoint |  | 0.049 ± 0.004 | 3.765 | 0.924 |  |  | 0.059 | 513 |
-| LSTM | early stopping (same run, lowest loss) | step 595, step 464 | 0.692 ± 0.012 | 2.365 | 0.042 |  |  | 0.858 | 6,933 |
-| LSTM | best decoding setting | temperature 1.5 | 0.203 ± 0.008 | 3.059 | 0.667 |  |  | 0.280 | 1,968 |
-| LSTM | fine-tuned, unfiltered | step 50 | 0.045 ± 0.004 | 3.766 | 0.927 | 0.576 | 0.044 ± 0.004 | 0.057 | 500 |
-| LSTM | fine-tuned, filtered | step 100, step 200 | 0.082 ± 0.005 | 3.714 | 0.873 | 0.021 | 0.064 ± 0.004 | 0.103 | 843 |
-| transformer | starting checkpoint |  | 0.080 ± 0.005 | 4.558 | 0.877 |  |  | 0.097 | 738 |
-| transformer | early stopping (same run, lowest loss) | step 464, step 595 | 0.710 ± 0.012 | 2.397 | 0.036 |  |  | 0.874 | 6,962 |
-| transformer | best decoding setting | temperature 1.5 | 0.218 ± 0.008 | 3.573 | 0.640 |  |  | 0.309 | 2,023 |
-| transformer | fine-tuned, unfiltered | step 50 | 0.084 ± 0.005 | 4.579 | 0.870 | 0.521 | 0.077 ± 0.005 | 0.101 | 798 |
-| transformer | fine-tuned, filtered | step 50, step 100 | 0.324 ± 0.009 | 4.033 | 0.544 | 0.063 | 0.269 ± 0.009 | 0.400 | 2,929 |
+| version | architecture | at the lowest-loss checkpoint | after 64 rounds | gain | SE | gain / SE | gain as % of start | gain not counting names it trained on | validation loss before | validation loss after |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| base | LSTM | 0.700 | 0.837 | 0.137 | 0.018 | 7.458 | 19.542 | 0.113 | 2.363 | 3.023 |
+| base | transformer | 0.717 | 0.783 | 0.066 | 0.019 | 3.399 | 9.162 | 0.050 | 2.394 | 3.125 |
+| plausible but atypical | LSTM | 0.361 | 0.704 | 0.343 | 0.021 | 16.209 | 94.986 | 0.325 | 2.363 | 3.527 |
+| plausible but atypical | transformer | 0.407 | 0.667 | 0.260 | 0.022 | 12.035 | 64.028 | 0.252 | 2.394 | 3.593 |
+| not a splice | LSTM | 0.416 | 0.705 | 0.289 | 0.021 | 13.714 | 69.380 | 0.286 | 2.363 | 3.587 |
+| not a splice | transformer | 0.451 | 0.652 | 0.201 | 0.022 | 9.155 | 44.503 | 0.199 | 2.394 | 3.620 |
 
-## Experiment B, improve: from the lowest-loss checkpoint of the medium runs
+**Every arm's last round under every version, LSTM** (rows: what it was trained for)
 
-| architecture | arm | which | creativity | validation loss | copies of training names | copies of its own fine-tuning names | creativity without those | novel | distinct creative names in 10,000 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| LSTM | starting checkpoint |  | 0.700 ± 0.012 | 2.363 | 0.044 |  |  | 0.856 | 6,962 |
-| LSTM | best decoding setting | top-p 0.95 | 0.749 ± 0.011 | infinite (top-p) | 0.050 |  |  | 0.836 | 7,272 |
-| LSTM | fine-tuned, unfiltered | step 50 | 0.696 ± 0.013 | 2.367 | 0.047 | 0.030 | 0.686 ± 0.013 | 0.855 | 7,098 |
-| LSTM | fine-tuned, filtered | step 50 | 0.749 ± 0.012 | 2.368 | 0.036 | 0.015 | 0.734 ± 0.012 | 0.877 | 7,219 |
-| transformer | starting checkpoint |  | 0.717 ± 0.012 | 2.394 | 0.035 |  |  | 0.875 | 6,980 |
-| transformer | best decoding setting | top-p 0.9 | 0.777 ± 0.010 | infinite (top-p) | 0.049 |  |  | 0.844 | 7,492 |
-| transformer | fine-tuned, unfiltered | step 50, step 100 | 0.713 ± 0.012 | 2.400 | 0.035 | 0.026 | 0.701 ± 0.012 | 0.880 | 6,852 |
-| transformer | fine-tuned, filtered | step 50, step 100 | 0.736 ± 0.012 | 2.402 | 0.027 | 0.015 | 0.722 ± 0.012 | 0.896 | 7,404 |
+| arm | base | plausible but atypical | not a splice |
+| --- | --- | --- | --- |
+| starting checkpoint (lowest loss) | 0.700 | 0.361 | 0.416 |
+| fresh samples, unfiltered | 0.624 | 0.346 | 0.402 |
+| fresh samples, base filter | 0.837 | 0.618 | 0.641 |
+| fresh samples, atypical filter | 0.709 | 0.704 | 0.630 |
+| fresh samples, no-splice filter | 0.711 | 0.658 | 0.705 |
+
+**Every arm's last round under every version, transformer** (rows: what it was trained for)
+
+| arm | base | plausible but atypical | not a splice |
+| --- | --- | --- | --- |
+| starting checkpoint (lowest loss) | 0.717 | 0.407 | 0.451 |
+| fresh samples, unfiltered | 0.586 | 0.360 | 0.419 |
+| fresh samples, base filter | 0.783 | 0.643 | 0.614 |
+| fresh samples, atypical filter | 0.672 | 0.667 | 0.603 |
+| fresh samples, no-splice filter | 0.661 | 0.624 | 0.652 |
+
+## Every arm under the base version
+
+The reported checkpoint is the last round for the fresh-sample arms, and the lowest held-out loss for
+the first pass. The decoding setting is the one the other two seeds score highest.
+
+**LSTM**
+
+| arm | which | creativity | not counting names it trained on | validation loss | copies of training names | copies of names it trained on | student-only rate | distinct creative names in 10,000 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| starting checkpoint (lowest loss) |  | 0.700 ± 0.012 |  | 2.363 | 0.044 |  | 0.763 | 6,962 |
+| best decoding setting | top-p 0.95 | 0.749 ± 0.011 |  | infinite (top-p) | 0.050 |  | 0.775 | 7,272 |
+| first pass, unfiltered | step 50 | 0.696 ± 0.013 | 0.686 ± 0.013 | 2.367 | 0.047 | 0.030 | 0.762 | 7,098 |
+| first pass, filtered | step 50 | 0.749 ± 0.012 | 0.734 ± 0.012 | 2.368 | 0.036 | 0.015 | 0.797 | 7,219 |
+| fresh samples, unfiltered | step 3200 | 0.624 ± 0.013 | 0.423 ± 0.013 | 2.634 | 0.051 | 0.345 | 0.724 | 5,993 |
+| fresh samples, base filter | step 3200 | 0.837 ± 0.014 | 0.813 ± 0.014 | 3.023 | 0.000 | 0.024 | 0.942 | 8,238 |
+| fresh samples, atypical filter | step 3200 | 0.709 ± 0.017 | 0.690 ± 0.018 | 3.527 | 0.000 | 0.019 | 0.937 | 7,136 |
+| fresh samples, no-splice filter | step 3200 | 0.711 ± 0.017 | 0.708 ± 0.017 | 3.587 | 0.000 | 0.003 | 0.940 | 7,243 |
+
+**transformer**
+
+| arm | which | creativity | not counting names it trained on | validation loss | copies of training names | copies of names it trained on | student-only rate | distinct creative names in 10,000 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| starting checkpoint (lowest loss) |  | 0.717 ± 0.012 |  | 2.394 | 0.035 |  | 0.774 | 6,980 |
+| best decoding setting | top-p 0.9 | 0.777 ± 0.010 |  | infinite (top-p) | 0.049 |  | 0.800 | 7,492 |
+| first pass, unfiltered | step 50, step 100 | 0.713 ± 0.012 | 0.701 ± 0.012 | 2.400 | 0.035 | 0.026 | 0.781 | 6,852 |
+| first pass, filtered | step 50, step 100 | 0.736 ± 0.012 | 0.722 ± 0.012 | 2.402 | 0.027 | 0.015 | 0.810 | 7,404 |
+| fresh samples, unfiltered | step 3200 | 0.586 ± 0.014 | 0.370 ± 0.014 | 2.815 | 0.037 | 0.348 | 0.721 | 5,631 |
+| fresh samples, base filter | step 3200 | 0.783 ± 0.015 | 0.767 ± 0.015 | 3.125 | 0.000 | 0.018 | 0.943 | 7,956 |
+| fresh samples, atypical filter | step 3200 | 0.672 ± 0.018 | 0.663 ± 0.018 | 3.593 | 0.000 | 0.015 | 0.931 | 6,764 |
+| fresh samples, no-splice filter | step 3200 | 0.661 ± 0.018 | 0.660 ± 0.018 | 3.620 | 0.000 | 0.002 | 0.936 | 6,374 |
 
 ## The predictions
 
@@ -42,89 +76,97 @@ A difference counts if it exceeds two standard errors, in both architectures.
 
 |  | prediction | holds | LSTM | transformer |
 | --- | --- | --- | --- | --- |
-| A1 | filtered fine-tuning beats the overfit start, the unfiltered arm and the best decoding setting | no | vs. start +0.032 ± 0.006; vs. unfiltered +0.037 ± 0.006; vs. decoding -0.121 ± 0.009 | vs. start +0.244 ± 0.010; vs. unfiltered +0.240 ± 0.011; vs. decoding +0.105 ± 0.012 |
-| A2 | it does not beat stopping early | yes | filtered minus early stopping -0.610 ± 0.013 | filtered minus early stopping -0.386 ± 0.016 |
-| A3 | no decoding setting gets an overfit model within 0.10 of its lowest-loss checkpoint | yes | best setting 0.203, early stopping 0.692 | best setting 0.218, early stopping 0.710 |
-| B1 | filtered fine-tuning from the loss minimum raises creativity and validation loss | no | creativity +0.049 ± 0.017, validation loss +0.005 | creativity +0.018 ± 0.017, validation loss +0.008 |
-| B2 | unfiltered fine-tuning does not raise creativity | yes | unfiltered minus start -0.004 ± 0.018 | unfiltered minus start -0.004 ± 0.017 |
-| B3 | at equal validation loss the filtered model beats the temperature curve | no | at loss 2.368: filtered minus temperature curve +0.047 ± 0.017 | at loss 2.402: filtered minus temperature curve +0.011 ± 0.017 |
-| B4 | the gain is not a collapse onto few names | yes | distinct creative names in 10,000: 7,219 against 6,962 (± 153) | distinct creative names in 10,000: 7,404 against 6,980 (± 158) |
+| R1 (base) | after 64 rounds the filtered arm is more creative than the start, with higher validation loss | yes | gain +0.137 ± 0.018, loss 2.363 to 3.023 | gain +0.066 ± 0.019, loss 2.394 to 3.125 |
+| R2 (base) | it is more creative than the best decoding setting | no | 0.837 against 0.749 (± 0.018) | 0.783 against 0.777 (± 0.018) |
+| R3 (base) | the unfiltered arm is not more creative than the start | yes | unfiltered minus start -0.076 ± 0.018 | unfiltered minus start -0.132 ± 0.019 |
+| R4 (base) | the gain survives the guards | yes | unseen-only gain +0.113 ± 0.018; distinct creative names in 10,000: 8,238 against 6,962 | unseen-only gain +0.050 ± 0.019; distinct creative names in 10,000: 7,956 against 6,980 |
+| R1 (plausible but atypical) | after 64 rounds the filtered arm is more creative than the start, with higher validation loss | yes | gain +0.343 ± 0.021, loss 2.363 to 3.527 | gain +0.260 ± 0.022, loss 2.394 to 3.593 |
+| R3 (plausible but atypical) | the unfiltered arm is not more creative than the start | yes | unfiltered minus start -0.015 ± 0.017 | unfiltered minus start -0.046 ± 0.018 |
+| R4 (plausible but atypical) | the gain survives the guards | yes | unseen-only gain +0.325 ± 0.021 | unseen-only gain +0.252 ± 0.022 |
+| R1 (not a splice) | after 64 rounds the filtered arm is more creative than the start, with higher validation loss | yes | gain +0.289 ± 0.021, loss 2.363 to 3.587 | gain +0.201 ± 0.022, loss 2.394 to 3.620 |
+| R3 (not a splice) | the unfiltered arm is not more creative than the start | yes | unfiltered minus start -0.014 ± 0.018 | unfiltered minus start -0.033 ± 0.019 |
+| R4 (not a splice) | the gain survives the guards | yes | unseen-only gain +0.286 ± 0.021 | unseen-only gain +0.199 ± 0.022 |
+| R5 | fresh samples end higher than the first pass at the same step (3,200) | no | 0.837 against 0.797 (± 0.018) | 0.783 against 0.759 (± 0.020) |
 
-## The whole fine-tuning path
+## Round by round
 
-Not the planned comparison: the plan reports one checkpoint per run, chosen by held-out loss, and
-that rule turned out to stop within 50 to 200 steps. These tables show what happens further on.
-"Without its own names" is the creativity rate when exact copies of the run's own 9,000
-fine-tuning names do not count. Mean of 3 seeds.
+The arm trained for each version, scored under that version. The last two columns compare what the
+student (which chose the training names) says about the base rate with what the judge says.
 
-**A · LSTM**
+**base · LSTM**
 
-| step | validation loss | filtered: creativity | filtered: without its own names | filtered: copies of its own names | filtered: copies of training names | unfiltered: creativity |
-| --- | --- | --- | --- | --- | --- | --- |
-| 0 | 3.765 | 0.049 | 0.049 | 0.000 | 0.924 | 0.049 |
-| 50 | 3.743 | 0.058 | 0.047 | 0.012 | 0.913 | 0.045 |
-| 100 | 3.726 | 0.075 | 0.062 | 0.017 | 0.888 | 0.050 |
-| 200 | 3.695 | 0.107 | 0.079 | 0.034 | 0.842 | 0.056 |
-| 400 | 3.658 | 0.181 | 0.115 | 0.074 | 0.741 | 0.052 |
-| 800 | 3.620 | 0.298 | 0.176 | 0.136 | 0.604 | 0.062 |
-| 1600 | 3.612 | 0.444 | 0.221 | 0.256 | 0.414 | 0.067 |
-| 3200 | 3.695 | 0.588 | 0.228 | 0.424 | 0.243 | 0.074 |
+| round | step | creativity | not counting names it trained on | validation loss | copies of training names | copies of names it trained on | student-only rate (base) | judge rate (base) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | 0 | 0.700 | 0.700 | 2.363 | 0.044 | 0.000 | 0.763 | 0.700 |
+| 1 | 50 | 0.725 | 0.717 | 2.370 | 0.036 | 0.011 | 0.801 | 0.725 |
+| 2 | 100 | 0.788 | 0.773 | 2.381 | 0.023 | 0.014 | 0.842 | 0.788 |
+| 4 | 200 | 0.820 | 0.807 | 2.409 | 0.015 | 0.014 | 0.868 | 0.820 |
+| 8 | 400 | 0.835 | 0.824 | 2.479 | 0.008 | 0.011 | 0.901 | 0.835 |
+| 16 | 800 | 0.856 | 0.840 | 2.586 | 0.004 | 0.017 | 0.920 | 0.856 |
+| 32 | 1600 | 0.824 | 0.813 | 2.842 | 0.001 | 0.012 | 0.929 | 0.824 |
+| 64 | 3200 | 0.837 | 0.813 | 3.023 | 0.000 | 0.024 | 0.942 | 0.837 |
 
-Averaged over all 7 checkpoints: filtered minus unfiltered +0.192 ± 0.003; filtered minus the starting checkpoint +0.201 ± 0.005.
+**base · transformer**
 
-**A · transformer**
+| round | step | creativity | not counting names it trained on | validation loss | copies of training names | copies of names it trained on | student-only rate (base) | judge rate (base) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | 0 | 0.717 | 0.717 | 2.394 | 0.035 | 0.000 | 0.774 | 0.717 |
+| 1 | 50 | 0.752 | 0.743 | 2.403 | 0.024 | 0.009 | 0.817 | 0.752 |
+| 2 | 100 | 0.770 | 0.754 | 2.417 | 0.017 | 0.017 | 0.838 | 0.770 |
+| 4 | 200 | 0.791 | 0.777 | 2.450 | 0.012 | 0.014 | 0.863 | 0.791 |
+| 8 | 400 | 0.799 | 0.785 | 2.525 | 0.004 | 0.014 | 0.897 | 0.799 |
+| 16 | 800 | 0.793 | 0.775 | 2.662 | 0.002 | 0.018 | 0.917 | 0.793 |
+| 32 | 1600 | 0.797 | 0.781 | 2.844 | 0.002 | 0.016 | 0.935 | 0.797 |
+| 64 | 3200 | 0.783 | 0.767 | 3.125 | 0.000 | 0.018 | 0.943 | 0.783 |
 
-| step | validation loss | filtered: creativity | filtered: without its own names | filtered: copies of its own names | filtered: copies of training names | unfiltered: creativity |
-| --- | --- | --- | --- | --- | --- | --- |
-| 0 | 4.558 | 0.080 | 0.080 | 0.000 | 0.877 | 0.080 |
-| 50 | 4.027 | 0.296 | 0.253 | 0.048 | 0.581 | 0.084 |
-| 100 | 4.041 | 0.332 | 0.271 | 0.068 | 0.531 | 0.079 |
-| 200 | 4.102 | 0.362 | 0.289 | 0.084 | 0.494 | 0.086 |
-| 400 | 4.219 | 0.394 | 0.269 | 0.136 | 0.464 | 0.071 |
-| 800 | 4.423 | 0.447 | 0.271 | 0.205 | 0.412 | 0.075 |
-| 1600 | 4.753 | 0.518 | 0.225 | 0.348 | 0.320 | 0.076 |
-| 3200 | 5.220 | 0.645 | 0.166 | 0.571 | 0.178 | 0.079 |
+**plausible but atypical · LSTM**
 
-Averaged over all 7 checkpoints: filtered minus unfiltered +0.349 ± 0.004; filtered minus the starting checkpoint +0.348 ± 0.006.
+| round | step | creativity | not counting names it trained on | validation loss | copies of training names | copies of names it trained on | student-only rate (base) | judge rate (base) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | 0 | 0.361 | 0.361 | 2.363 | 0.044 | 0.000 | 0.763 | 0.700 |
+| 1 | 50 | 0.474 | 0.473 | 2.391 | 0.025 | 0.003 | 0.807 | 0.714 |
+| 2 | 100 | 0.542 | 0.537 | 2.438 | 0.018 | 0.005 | 0.831 | 0.715 |
+| 4 | 200 | 0.626 | 0.619 | 2.533 | 0.009 | 0.006 | 0.846 | 0.722 |
+| 8 | 400 | 0.675 | 0.662 | 2.702 | 0.004 | 0.013 | 0.877 | 0.718 |
+| 16 | 800 | 0.731 | 0.713 | 2.900 | 0.001 | 0.017 | 0.904 | 0.752 |
+| 32 | 1600 | 0.733 | 0.713 | 3.215 | 0.001 | 0.023 | 0.916 | 0.745 |
+| 64 | 3200 | 0.704 | 0.686 | 3.527 | 0.000 | 0.019 | 0.937 | 0.709 |
 
-**B · LSTM**
+**plausible but atypical · transformer**
 
-| step | validation loss | filtered: creativity | filtered: without its own names | filtered: copies of its own names | filtered: copies of training names | unfiltered: creativity |
-| --- | --- | --- | --- | --- | --- | --- |
-| 0 | 2.363 | 0.700 | 0.700 | 0.000 | 0.044 | 0.700 |
-| 50 | 2.368 | 0.749 | 0.734 | 0.015 | 0.036 | 0.696 |
-| 100 | 2.369 | 0.735 | 0.722 | 0.014 | 0.035 | 0.688 |
-| 200 | 2.374 | 0.748 | 0.737 | 0.011 | 0.030 | 0.689 |
-| 400 | 2.380 | 0.765 | 0.750 | 0.017 | 0.028 | 0.688 |
-| 800 | 2.392 | 0.763 | 0.747 | 0.016 | 0.033 | 0.704 |
-| 1600 | 2.421 | 0.753 | 0.737 | 0.020 | 0.029 | 0.708 |
-| 3200 | 2.484 | 0.797 | 0.772 | 0.028 | 0.022 | 0.695 |
+| round | step | creativity | not counting names it trained on | validation loss | copies of training names | copies of names it trained on | student-only rate (base) | judge rate (base) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | 0 | 0.407 | 0.407 | 2.394 | 0.035 | 0.000 | 0.774 | 0.717 |
+| 1 | 50 | 0.493 | 0.491 | 2.429 | 0.021 | 0.003 | 0.812 | 0.711 |
+| 2 | 100 | 0.558 | 0.554 | 2.478 | 0.011 | 0.005 | 0.843 | 0.712 |
+| 4 | 200 | 0.637 | 0.626 | 2.580 | 0.008 | 0.010 | 0.855 | 0.726 |
+| 8 | 400 | 0.658 | 0.650 | 2.758 | 0.003 | 0.009 | 0.871 | 0.701 |
+| 16 | 800 | 0.644 | 0.636 | 2.979 | 0.000 | 0.010 | 0.897 | 0.672 |
+| 32 | 1600 | 0.681 | 0.668 | 3.300 | 0.000 | 0.016 | 0.924 | 0.690 |
+| 64 | 3200 | 0.667 | 0.659 | 3.593 | 0.000 | 0.015 | 0.931 | 0.672 |
 
-Averaged over all 7 checkpoints: filtered minus unfiltered +0.063 ± 0.007; filtered minus the starting checkpoint +0.059 ± 0.013.
+**not a splice · LSTM**
 
-**B · transformer**
+| round | step | creativity | not counting names it trained on | validation loss | copies of training names | copies of names it trained on | student-only rate (base) | judge rate (base) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | 0 | 0.416 | 0.416 | 2.363 | 0.044 | 0.000 | 0.763 | 0.700 |
+| 1 | 50 | 0.479 | 0.468 | 2.375 | 0.040 | 0.011 | 0.772 | 0.718 |
+| 2 | 100 | 0.477 | 0.462 | 2.400 | 0.040 | 0.019 | 0.779 | 0.680 |
+| 4 | 200 | 0.555 | 0.522 | 2.465 | 0.029 | 0.035 | 0.811 | 0.702 |
+| 8 | 400 | 0.638 | 0.587 | 2.605 | 0.011 | 0.053 | 0.856 | 0.719 |
+| 16 | 800 | 0.665 | 0.644 | 2.871 | 0.001 | 0.024 | 0.895 | 0.700 |
+| 32 | 1600 | 0.723 | 0.718 | 3.195 | 0.001 | 0.008 | 0.926 | 0.736 |
+| 64 | 3200 | 0.705 | 0.702 | 3.587 | 0.000 | 0.003 | 0.940 | 0.711 |
 
-| step | validation loss | filtered: creativity | filtered: without its own names | filtered: copies of its own names | filtered: copies of training names | unfiltered: creativity |
-| --- | --- | --- | --- | --- | --- | --- |
-| 0 | 2.394 | 0.717 | 0.717 | 0.000 | 0.035 | 0.717 |
-| 50 | 2.402 | 0.723 | 0.713 | 0.014 | 0.027 | 0.703 |
-| 100 | 2.406 | 0.762 | 0.750 | 0.016 | 0.028 | 0.701 |
-| 200 | 2.410 | 0.735 | 0.720 | 0.016 | 0.024 | 0.704 |
-| 400 | 2.416 | 0.757 | 0.741 | 0.019 | 0.029 | 0.704 |
-| 800 | 2.426 | 0.766 | 0.748 | 0.019 | 0.025 | 0.694 |
-| 1600 | 2.454 | 0.752 | 0.732 | 0.021 | 0.024 | 0.714 |
-| 3200 | 2.550 | 0.759 | 0.728 | 0.034 | 0.020 | 0.722 |
+**not a splice · transformer**
 
-Averaged over all 7 checkpoints: filtered minus unfiltered +0.045 ± 0.007; filtered minus the starting checkpoint +0.033 ± 0.013.
-
-## Fine-tuning sets
-
-Names drawn from the starting checkpoint, the share that passed the filter, and how many distinct
-names the unfiltered arm's equally sized set holds. Mean of 3 seeds.
-
-| experiment | arch | draws | pass_rate | set_size | unfiltered_distinct |
-| --- | --- | --- | --- | --- | --- |
-| A | lstm | 213328.000 | 0.048 | 10000.000 | 6578.333 |
-| A | transformer | 146659.000 | 0.073 | 10000.000 | 6926.000 |
-| B | lstm | 19995.667 | 0.786 | 10000.000 | 9807.333 |
-| B | transformer | 19987.333 | 0.802 | 10000.000 | 9811.333 |
+| round | step | creativity | not counting names it trained on | validation loss | copies of training names | copies of names it trained on | student-only rate (base) | judge rate (base) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | 0 | 0.451 | 0.451 | 2.394 | 0.035 | 0.000 | 0.774 | 0.717 |
+| 1 | 50 | 0.544 | 0.533 | 2.422 | 0.033 | 0.010 | 0.787 | 0.710 |
+| 2 | 100 | 0.625 | 0.608 | 2.469 | 0.033 | 0.019 | 0.807 | 0.728 |
+| 4 | 200 | 0.634 | 0.604 | 2.575 | 0.016 | 0.033 | 0.840 | 0.689 |
+| 8 | 400 | 0.689 | 0.648 | 2.749 | 0.009 | 0.043 | 0.875 | 0.720 |
+| 16 | 800 | 0.631 | 0.594 | 3.007 | 0.003 | 0.042 | 0.884 | 0.644 |
+| 32 | 1600 | 0.620 | 0.605 | 3.294 | 0.000 | 0.015 | 0.905 | 0.629 |
+| 64 | 3200 | 0.652 | 0.651 | 3.620 | 0.000 | 0.002 | 0.936 | 0.661 |

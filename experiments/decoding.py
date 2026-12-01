@@ -3,7 +3,7 @@
     python experiments/decoding.py                 # samples, judges new names, writes results/decoding.csv
     python experiments/decoding.py --no-judge      # sample and list what the judge would need
 
-Every starting checkpoint of the recovery experiments (experiments/bases.py) is sampled at
+Every starting checkpoint of the post-training experiments (experiments/bases.py) is sampled at
 temperature 0.5 to 1.5 with top-p 1, and at top-p 0.5 to 0.95 with temperature 1: the same
 grid as the bigram baseline, 1,000 names each at seed 0, scored like every other checkpoint.
 
@@ -69,7 +69,7 @@ def jobs(table=None, val: list[str] | None = None) -> list[dict]:
         for sweep, value, temp, top_p in SETTINGS:
             loss, coverage = decoded_val_loss(model, val, temp, top_p)
             out.append({"ck": b.ck, "temperature": temp, "top_p": top_p,
-                        "extra": {"experiment": b.experiment, "arch": b.arch, "size": b.size, "run_seed": b.seed,
+                        "extra": {"arch": b.arch, "size": b.size, "run_seed": b.seed,
                                   "sweep": sweep, "value": value, "val_loss_decoded": loss, "val_coverage": coverage}})
     return out
 
@@ -80,7 +80,7 @@ if __name__ == "__main__":
     args = ap.parse_args()
     from scripts.eval_checkpoint import evaluate
     rows = evaluate(jobs(), out=OUT, fill_judge=not args.no_judge)
-    show = ["run", "experiment", "sweep", "value", "val_loss_decoded", "val_coverage", "creativity_rate_judge",
+    show = ["run", "sweep", "value", "val_loss_decoded", "val_coverage", "creativity_rate_judge",
             "creativity_rate_se", "novel_rate", "copy_rate"]
     print(rows[show].round(3).to_string(index=False))
     print(f"\nwrote {len(rows)} rows to {OUT.relative_to(ROOT)}")
