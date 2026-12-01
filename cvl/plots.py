@@ -240,3 +240,55 @@ def plot_grid(df: pd.DataFrame, out: str | Path, arch: str = "lstm") -> Path:
     fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
     return Path(out)
+
+
+ARCH_COLORS = {"lstm": SERIES["blue"], "transformer": SERIES["orange"]}
+ARCH_NAMES = {"lstm": "LSTM", "transformer": "transformer"}
+LOSS_CUT = 3.0
+
+
+def plot_architectures(df: pd.DataFrame, out: str | Path) -> Path:
+    """Both architectures on the same axes: a column per size, a row per measure.
+
+    Heavy lines are the mean of the seeds, thin lines single seeds. A dot marks each
+    architecture's lowest mean validation loss. df: rows of results/checkpoints.csv."""
+    d = df.copy()
+    keys = d["run"].map(split_run)
+    d = d[keys.notna()]
+    d[["arch", "size", "run_seed"]] = pd.DataFrame(keys[keys.notna()].tolist(), index=d.index)
+    judged = d["creativity_rate_judge"].notna().all()
+    d["creativity"] = d["creativity_rate_judge"] if judged else d["creativity_rate"]
+    sizes = [s for s in SIZE_ORDER if s in set(d["size"])]
+    archs = [a for a in ARCH_COLORS if a in set(d["arch"])]
+    fig, axes = plt.subplots(len(GRID_ROWS), len(sizes), figsize=(3.1 * len(sizes) + 0.6, 6.6), sharex=True,
+                             sharey="row", squeeze=False, gridspec_kw={"hspace": 0.14, "wspace": 0.08})
+    for j, size in enumerate(sizes):
+        for i, (col, label, _) in enumerate(GRID_ROWS):
+            ax = axes[i, j]
+            ax.set_xscale("log")
+            ax.grid(axis="y", color="#E6E6E6", linewidth=0.6)
+            ax.set_axisbelow(True)
+            for arch in archs:
+                g = d[(d["size"] == size) & (d["arch"] == arch)]
+                mean = g.groupby("step")[[c for c, _, _ in GRID_ROWS]].mean()
+                for _, run in g.groupby("run_seed"):
+                    run = run.sort_values("step")
+                    ax.plot(run["step"], run[col], color=ARCH_COLORS[arch], linewidth=0.8, alpha=0.3)
+                ax.plot(mean.index, mean[col], color=ARCH_COLORS[arch], linewidth=2, label=ARCH_NAMES[arch])
+                best = mean["val_loss"].idxmin()
+                ax.plot(best, mean.loc[best, col], "o", color=ARCH_COLORS[arch], markersize=6,
+                        markeredgecolor="white", markeredgewidth=1.2, zorder=5)
+            if i == 0:
+                ax.set_title(size, loc="left", fontsize=10, color=INK)
+                ax.set_ylim(2.3, LOSS_CUT)      # zoomed on the minimum; overfit runs leave the top of the panel
+            if i == 0 and j == 0:
+                ax.legend(frameon=False, fontsize=8.5, loc="upper left", title="dot: lowest loss", title_fontsize=8)
+            if j == 0:
+                ax.set_ylabel(label if col != "val_loss" else f"validation loss\n(nats per symbol, axis cut at {LOSS_CUT:g})")
+            if col != "val_loss":
+                ax.set_ylim(0, 1)
+            if i == len(GRID_ROWS) - 1:
+                ax.set_xlabel("training step (log scale)")
+    fig.savefig(out, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    return Path(out)

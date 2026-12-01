@@ -13,3 +13,6 @@ outputs/human_study/key_*.csv
 *.tmp
 # model weights stay out of git (the bigram JSON is small and tracked)
 checkpoints/*/
+
+# Error analysis: what the scorer said about each name. The labeler must not open it first.
+outputs/error_analysis/key.csv

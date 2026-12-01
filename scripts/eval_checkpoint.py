@@ -66,45 +66,47 @@ def rel(path: Path) -> str:
         return str(path)
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("paths", nargs="+", help="checkpoint files or run directories")
-    ap.add_argument("--n", type=int, default=1000)
-    ap.add_argument("--temperature", type=float, default=1.0)
-    ap.add_argument("--top-p", type=float, default=1.0)
-    ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--out", type=Path, default=RESULTS)
-    ap.add_argument("--fill-judge", action="store_true", help="send unseen names to the judge")
-    ap.add_argument("--judge-sample", default="200",
-                    help="novel names per checkpoint to judge: a number, or 'all' (default 200)")
-    args = ap.parse_args()
+def sample_file(sample_dir: Path, run: str, ck: Path, temperature: float, top_p: float, seed: int, n: int) -> Path:
+    size = "" if n == 1000 else f"_n{n}"          # the standard 1,000-name files keep their old names
+    return sample_dir / run / f"{ck.stem}_t{temperature:g}_p{top_p:g}_s{seed}{size}.txt"
 
-    scorer = default_scorer()
+
+def evaluate(jobs: list[dict], out: Path = RESULTS, fill_judge: bool = False, judge_sample: str | int = "200",
+             scorer=None, quiet: bool = False) -> pd.DataFrame:
+    """Sample, score and record a list of jobs; returns the new rows.
+
+    A job is {"ck": checkpoint path} plus optional "n" (1000), "temperature" (1.0), "top_p" (1.0),
+    "seed" (0), "run" (the checkpoint's folder name) and "extra" (more columns for its row).
+    One call judges all its unseen names together, so use one call per batch of work and never
+    two processes at once: each would overwrite the other's additions to judge_cache.csv.
+    """
+    scorer = scorer or default_scorer()
     val = load_split("val")
-    ckpts = find_checkpoints(args.paths)
-    if not ckpts:
-        sys.exit("no checkpoints found")
-    sample_dir = args.out.parent / "samples"
+    sample_dir = out.parent / "samples"
 
     # Phase 1: sample everything (no API calls).
-    batches = []
-    for ck in ckpts:
-        model = load_checkpoint(ck)
-        names = sample(model, n=args.n, temperature=args.temperature, top_p=args.top_p, seed=args.seed)
+    batches, loaded = [], {}
+    for job in jobs:
+        ck = Path(job["ck"])
+        n, temp, top_p, seed = job.get("n", 1000), job.get("temperature", 1.0), job.get("top_p", 1.0), job.get("seed", 0)
+        model = loaded[ck] if ck in loaded else loaded.setdefault(ck, load_checkpoint(ck))
+        names = sample(model, n=n, temperature=temp, top_p=top_p, seed=seed)
         meta = getattr(model, "meta", {}) or {}
         val_loss = meta.get("val_loss")
         if val_loss is None and hasattr(model, "val_loss"):
             val_loss = model.val_loss(val)
-        run = ck.parent.name if step_of(ck) is not None else ck.stem
-        out = sample_dir / run / f"{ck.stem}_t{args.temperature:g}_p{args.top_p:g}_s{args.seed}.txt"
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text("\n".join(names) + "\n", encoding="utf-8")
+        run = job.get("run") or (ck.parent.name if step_of(ck) is not None else ck.stem)
+        path = sample_file(sample_dir, run, ck, temp, top_p, seed, n)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("\n".join(names) + "\n", encoding="utf-8")
         batches.append(dict(ck=ck, run=run, names=names, val_loss=val_loss, params=meta.get("params"),
-                            step=meta.get("step", step_of(ck))))
-        print(f"sampled {rel(ck)}", flush=True)
+                            step=meta.get("step", step_of(ck)), temperature=temp, top_p=top_p, seed=seed,
+                            extra=job.get("extra", {})))
+        if not quiet:
+            print(f"sampled {rel(ck)} t={temp:g} p={top_p:g} n={n}", flush=True)
 
     # Phase 2: decide which names the judge needs to see, and send the ones it has not seen.
-    m = None if args.judge_sample == "all" else int(args.judge_sample)
+    m = None if judge_sample == "all" else int(judge_sample)
     student = Student.load() if STUDENT_PATH.exists() else None
     cut = scorer.judge_cut if scorer.judge_cut is not None else PROVISIONAL_CUT
 
@@ -122,8 +124,8 @@ def main() -> None:
         b["novel"] = novel_names(b["clean"])
         b["share"] = plausible_share(b["novel"], scorer.judge, student, cut, m)
     unseen = list(dict.fromkeys(x for b in batches for x in b["share"]["missing"]))
-    if unseen and args.fill_judge:
-        scorer.judge.fill(unseen)
+    if unseen and fill_judge:
+        scorer.judge.fill(unseen, verbose=not quiet)
         for b in batches:
             b["share"] = plausible_share(b["novel"], scorer.judge, student, cut, m)
     elif unseen:
@@ -144,19 +146,41 @@ def main() -> None:
             "judged_names": sh["judged"], "judge_method": sh["method"], "judge_cut_used": cut,
         })
         rows.append({"run": b["run"], "checkpoint": rel(b["ck"]), "step": b["step"],
-                     "val_loss": b["val_loss"], "params": b["params"], "temperature": args.temperature,
-                     "top_p": args.top_p, "seed": args.seed, **r})
+                     "val_loss": b["val_loss"], "params": b["params"], "temperature": b["temperature"],
+                     "top_p": b["top_p"], "seed": b["seed"], **r, **b["extra"]})
     new = pd.DataFrame(rows)
-    if args.out.exists():
-        old = pd.read_csv(args.out)
-        merged = old.merge(new[KEY], on=KEY, how="left", indicator=True)
+    if len(new) and out.exists():
+        old = pd.read_csv(out)
+        merged = old.merge(new[KEY].drop_duplicates(), on=KEY, how="left", indicator=True)
         new = pd.concat([old[(merged["_merge"] == "left_only").to_numpy()], new], ignore_index=True)
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    new.sort_values(["run", "step", "temperature", "top_p", "seed"], na_position="first").to_csv(args.out, index=False)
+    if len(new):
+        out.parent.mkdir(parents=True, exist_ok=True)
+        new.sort_values(["run", "step", "temperature", "top_p", "seed"], na_position="first").to_csv(out, index=False)
+    return pd.DataFrame(rows)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("paths", nargs="+", help="checkpoint files or run directories")
+    ap.add_argument("--n", type=int, default=1000)
+    ap.add_argument("--temperature", type=float, default=1.0)
+    ap.add_argument("--top-p", type=float, default=1.0)
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--out", type=Path, default=RESULTS)
+    ap.add_argument("--fill-judge", action="store_true", help="send unseen names to the judge")
+    ap.add_argument("--judge-sample", default="200",
+                    help="novel names per checkpoint to judge: a number, or 'all' (default 200)")
+    args = ap.parse_args()
+    ckpts = find_checkpoints(args.paths)
+    if not ckpts:
+        sys.exit("no checkpoints found")
+    jobs = [{"ck": ck, "n": args.n, "temperature": args.temperature, "top_p": args.top_p, "seed": args.seed}
+            for ck in ckpts]
+    rows = evaluate(jobs, out=args.out, fill_judge=args.fill_judge, judge_sample=args.judge_sample)
     show = ["run", "step", "val_loss", "creativity_rate_judge", "creativity_rate_se", "creativity_rate_student",
             "creativity_rate_ngram", "novel_rate", "copy_rate", "judged_names"]
     print()
-    print(pd.DataFrame(rows)[show].round(3).to_string(index=False))
+    print(rows[show].round(3).to_string(index=False))
     print(f"\nwrote {len(rows)} rows to {rel(args.out)}")
 
 
