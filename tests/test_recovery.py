@@ -120,3 +120,16 @@ def test_each_version_keeps_what_its_rule_says():
     assert passes(t, "base").tolist() == [True, True, False, False]
     assert passes(t, "atypical").tolist() == [True, False, False, False]
     assert passes(t, "nosplice").tolist() == [False, True, False, False]
+
+
+def test_round_two_page_and_result_text_round_trip():
+    from scripts.round2 import HEADER, build_page, parse
+    html = build_page([(1, "torvus"), (2, "o'yaro"), (3, "kael")], [2])
+    assert '"A":[[1,"torvus"],[2,"o\'yaro"],[3,"kael"]],"B":[],"repeats":[2]' in html
+    assert f'"{HEADER}"' in html and "name-rating-study-round2" in html and "Part 1 of 2" not in html
+    rater, first, again = parse(f"{HEADER}\nrater: vraj\nA,2,4,900\nA,1,5,700\nA2,2,3,650\nA,3,1,400\nEND\n")
+    assert rater == "vraj" and first == {2: (4, 900), 1: (5, 700), 3: (1, 400)} and again == {2: (3, 650)}
+    with pytest.raises(ValueError):
+        parse("CVL-RATINGS v1\nrater: vraj\nEND")          # a first-round result is not a second-round one
+    with pytest.raises(ValueError):
+        parse(f"{HEADER}\nrater: vraj\nA,1,9,100\nEND")
