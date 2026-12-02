@@ -18,7 +18,8 @@ Human study below). Design and evidence are in `docs/evaluation_plan.md` and
 recomputed, at no API cost, when the scorer freezes. The decoding sweep and the
 post-training experiment are done too (see Post-training from the lowest-loss checkpoint below,
 `results/recovery.md`). Still
-open: the third set of ratings and the freeze, a rating round on post-trained names, the hand-labeled error
+open: the third set of ratings and the freeze, the second rating round (page is up, see
+`outputs/human_study/ROUND2.md`), the hand-labeled error
 analysis (`outputs/error_analysis/sheet.csv`) and the report. Who does what, and by when, is
 in `docs/work_split.md`.
 
@@ -306,7 +307,7 @@ than first stated (largest is 2.9 standard errors, not 4).
 ```bash
 pip install -r requirements.txt   # numpy, pandas, matplotlib, sentence-transformers; rapidfuzz optional
 python scripts/prepare_data.py    # data/processed/{train,val,test}.txt + meta.json
-python -m pytest tests            # 48 tests
+python -m pytest tests            # 49 tests
 ```
 
 `scorer_config.json` is already committed (version 2). **Do not rerun `scripts/calibrate.py`**:
@@ -483,5 +484,6 @@ results/           checkpoints.csv (one row per scored checkpoint), summary.md, 
                    pool/ (names sent to the judge), student/ (student vs. judge), reference/ (fixture run)
 tests/             unit tests
 docs/              evaluation_plan.md (scorer design), judge_and_student.md (plausibility pipeline),
-                   recovery_plan.md (post-training: design and predictions), work_split.md
+                   recovery_plan.md (post-training: design and predictions), work_split.md,
+                   report_outline.md (fragments for each report section; we write the sentences)
 ```
