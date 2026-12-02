@@ -59,14 +59,18 @@ def _fake_table():
 
 
 def test_summary_picks_the_creative_step_from_the_other_seeds():
-    from scripts.summarize_runs import by_size, md_table, summarize
+    from scripts.summarize_runs import by_size, md_table, summarize, total_se
     s = summarize(_fake_table())
     assert len(s) == 6 and set(s["size"]) == {"small", "large"}
     assert (s["best_step"] == 200).all() and (s["peak_step"] == 100).all() and (s["heldout_step"] == 100).all()
-    assert np.allclose(s["heldout_gap"], 0.08) and np.allclose(s["heldout_gap_se"], np.hypot(0.02, 0.02))
+    # each checkpoint's error is the judge-sample error (0.02) plus the error of drawing 1,000 names
+    assert np.isclose(total_se(0.5, 0.0, 1000), np.sqrt(0.25 / 1000)) and np.isclose(total_se(0.5, 0.02, 1000) ** 2,
+                                                                                    0.02 ** 2 + 0.25 / 1000)
+    want = [float(np.hypot(total_se(0.70 + 0.01 * k, 0.02, 1000), total_se(0.62 + 0.01 * k, 0.02, 1000))) for k in range(3)]
+    assert np.allclose(s["heldout_gap"], 0.08) and np.allclose(s.sort_values(["size", "seed"])["heldout_gap_se"], want * 2)
     t = by_size(s)
     assert t["size"].tolist() == ["small", "large"] and np.allclose(t["held-out gap"], 0.08)
-    assert np.allclose(t["gap SE"], np.hypot(0.02, 0.02) / np.sqrt(3))
+    assert np.allclose(t["gap SE"], np.sqrt(np.square(want).sum()) / 3)
     assert md_table(t).count("\n") == 3
 
 

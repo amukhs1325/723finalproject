@@ -179,3 +179,26 @@ def test_a_fresh_rating_and_a_reloaded_one_are_the_same_number(tmp_path):
     fresh = j.rating("marlow")
     j.save()
     assert Judge(cache_path=tmp_path / "c.csv").rating("marlow") == fresh
+
+
+def test_after_the_freeze_a_batch_is_scored_from_a_judged_sample(tmp_path):
+    """Judge mode, 200 of a checkpoint's names judged: scoring must not demand the rest."""
+    import math
+    from scripts.eval_checkpoint import score_batches
+    j = Judge(model="test-model", cache_path=tmp_path / "cache.csv")
+    names = ["zorvek", "velmira", "braxomel", "thorin", "khris"]      # the last two never reach the judge
+    s = scorer(plausibility_mode="judge", judge=j, judge_cut=3.0)
+    j.put("zorvek", [0, 0, 0, 0, 1])
+    # a name with no rating: the strict call refuses, the lenient one leaves the verdict open
+    t = s.table(names, strict=False)
+    assert t.set_index("name")["judged"].to_dict() == {"zorvek": True, "velmira": False, "braxomel": False,
+                                                       "thorin": True, "khris": True}
+    r = s.score(names, strict=False)
+    assert math.isnan(r["creativity_rate"]) and math.isnan(r["plausible_rate_given_novel"]) and r["novel_rate"] == 3 / 5
+    assert score_batches([names], scorer=s, quiet=True) == [None]     # the judge still owes ratings
+    j.put("velmira", [0, 1, 0, 0, 0])
+    j.put("braxomel", [0, 0, 0, 1, 0])
+    (r,) = score_batches([names], scorer=s, quiet=True)
+    assert r["creativity_rate"] == r["creativity_rate_judge"] and abs(r["creativity_rate"] - 2 / 5) < 1e-9   # zorvek, braxomel
+    assert abs(r["plausible_rate_given_novel"] - 2 / 3) < 1e-9 and r["judge_cut_used"] == 3.0
+    assert r["plausibility_mode"] == "judge"
