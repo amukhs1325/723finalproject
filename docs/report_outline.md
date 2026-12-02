@@ -162,7 +162,7 @@ Files, libraries, compute
 * libraries: PyTorch, NumPy, pandas, matplotlib, sentence-transformers (all-MiniLM-L6-v2, pinned revision), RapidFuzz, pytest
 * compute: one laptop, CPU; LSTM runs 6 min / 13 min / about 3 h, transformer 20 min / 1 h / about 5 h with nine runs at once; a post-training run about 17 minutes
 * judge: about 152,000 calls in total, estimated $25 (estimate from prompt size, not checked against the bill)
-* 49 unit tests
+* 50 unit tests
 
 ## 7. Error analysis (required: 100 to 200 examples by hand)
 
