@@ -20,8 +20,8 @@ post-training experiment are done too (see Post-training from the lowest-loss ch
 `results/recovery.md`). Still
 open: the third set of ratings and the freeze, the second rating round (page is up, see
 `outputs/human_study/ROUND2.md`), the hand-labeled error
-analysis (`outputs/error_analysis/sheet.csv`) and the report. Who does what, and by when, is
-in `docs/work_split.md`.
+analysis (`outputs/error_analysis/sheet.csv`) and the report. **What each of us still has to do
+is in `docs/next_steps.md`.** The original plan is in `docs/work_split.md`.
 
 This repo prepares the fantasy-name data and scores generated names for creativity.
 Pretraining and post-training code plug into two calls:
@@ -489,5 +489,6 @@ results/           checkpoints.csv (one row per scored checkpoint), summary.md, 
 tests/             unit tests
 docs/              evaluation_plan.md (scorer design), judge_and_student.md (plausibility pipeline),
                    recovery_plan.md (post-training: design and predictions), work_split.md,
+                   next_steps.md (what is left, per person, with dates),
                    report_outline.md (fragments for each report section; we write the sentences)
 ```

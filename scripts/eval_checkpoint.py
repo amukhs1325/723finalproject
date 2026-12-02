@@ -108,10 +108,10 @@ def score_batches(name_lists: list[list[str]], scorer=None, fill_judge: bool = F
             continue
         r = scorer.score(b["names"], strict=False)
         scale = sh["n"] / n                      # unique novel gate-passing names per sample
-        r.update({
-            "creativity_rate_judge": None if sh["estimate"] is None else sh["estimate"] * scale,
-            "creativity_rate_se": None if sh["se"] is None else sh["se"] * scale,
-            "creativity_rate_student": sh["student_only"] * scale,
+        r.update({                                # rounded: the student's sums differ in the 11th decimal from run to run
+            "creativity_rate_judge": None if sh["estimate"] is None else round(sh["estimate"] * scale, 10),
+            "creativity_rate_se": None if sh["se"] is None else round(sh["se"] * scale, 10),
+            "creativity_rate_student": round(sh["student_only"] * scale, 10),
             "judged_names": sh["judged"], "judge_method": sh["method"], "judge_cut_used": cut,
         })
         if scorer.plausibility_mode == "judge":

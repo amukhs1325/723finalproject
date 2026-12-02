@@ -85,7 +85,7 @@ def analyze() -> None:
     d = sheet.merge(pd.read_csv(OUT / "key.csv"), on=["id", "name"])
     order = [r for r in QUOTA if r in set(d["ruling"])]
     tab = pd.crosstab(d["ruling"], d["label"]).reindex(index=order, columns=LABELS, fill_value=0)
-    tab.insert(0, "names", tab.sum(1))
+    tab = pd.concat([tab.sum(1).rename("names"), tab], axis=1)
     agree = {"creative": ["good"], "implausible": ["fragment", "gibberish"], "copy": ["variant"],
              "respelling": ["variant"], "near_copy": ["variant"], "derived": ["variant"]}
     tab["labeler agrees"] = [f"{100 * tab.loc[r, agree[r]].sum() / tab.loc[r, 'names']:.0f}%" for r in tab.index]

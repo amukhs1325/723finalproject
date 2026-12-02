@@ -1,5 +1,8 @@
 # Dividing the rest of the work
 
+**For what is left as of 2 December, per person and with dates, read `docs/next_steps.md`.** This file is the
+original plan and its history.
+
 Proposed 2026-11-16. Report due Friday 18 December. Change anything here in review.
 
 **Status, 23 November.** Nothing had landed on `main` since the 15th, so Andre trained and
