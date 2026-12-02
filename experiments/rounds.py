@@ -69,7 +69,7 @@ def make_keep(version: str):
     cut = scorer.judge_cut if scorer.judge_cut is not None else PROVISIONAL_CUT
 
     def keep(names: list[str]) -> list[str]:
-        t = scorer.table(names)
+        t = scorer.table(names, strict=False)
         cand = t[passes(t, version) & t["first_occurrence"].to_numpy()]["name"].tolist()
         if not cand:
             return []

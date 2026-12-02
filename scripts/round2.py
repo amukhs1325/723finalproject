@@ -97,7 +97,7 @@ def make() -> None:
         names, novel = [], []
         for f in g["file"]:
             draws = Path(f).read_text(encoding="utf-8").split("\n")[:-1]
-            t = scorer.table(draws)
+            t = scorer.table(draws, strict=False)
             keep = t[t["novel"] & t["gate_ok"] & t["first_occurrence"]]
             names += keep["name"].tolist()
             novel.append(len(keep) / len(draws))
@@ -113,7 +113,7 @@ def make() -> None:
     d.insert(0, "id", range(1, len(d) + 1))
     repeats = sorted(int(i) for i in rng.choice(d["id"], size=REPEATS, replace=False))
     scorer.judge.fill(d["name"].tolist())
-    t = scorer.table(d["name"].tolist()).set_index("name")
+    t = scorer.table(d["name"].tolist(), strict=False).set_index("name")
     d["judge"] = [scorer.judge.rating(n) for n in d["name"]]
     d["student"] = student.rating(d["name"].tolist())
     d["ngram_percentile"], d["splice"], d["nearest"] = (t.loc[d["name"], c].to_numpy() for c in ("plausibility", "splice", "nearest"))

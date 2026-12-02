@@ -44,7 +44,7 @@ def pool() -> pd.DataFrame:
     parts = []
     for r in s[s["size"] == "medium"].itertuples():
         path = ROOT / "results" / "samples" / r.run / f"step{int(r.best_step)}_t1_p1_s0.txt"
-        t = scorer.table(path.read_text(encoding="utf-8").split("\n")[:-1])
+        t = scorer.table(path.read_text(encoding="utf-8").split("\n")[:-1], strict=False)
         t = t[t["first_occurrence"] & (t["name"] != "")].assign(run=r.run, arch=r.arch)
         parts.append(t)
     t = pd.concat(parts).drop_duplicates("name").reset_index(drop=True)

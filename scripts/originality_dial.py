@@ -43,7 +43,7 @@ from scripts.sensitivity import domain_rate, judged_checkpoints, lstm_table  # n
 from scripts.summarize_runs import by_size, md_table, summarize  # noqa: E402
 
 RESULTS = ROOT / "results"
-CUT = 3.0
+CUT = 3.0          # before the freeze; score_all() uses the scorer's cut once there is one
 BARS = [Fraction(1, 6), Fraction(1, 5), Fraction(1, 4), Fraction(2, 7), Fraction(1, 3), Fraction(2, 5), Fraction(1, 2)]
 EPS = 1e-9
 
@@ -70,10 +70,11 @@ def gaps(d: pd.DataFrame, key: str) -> pd.DataFrame:
 
 def score_all() -> pd.DataFrame:
     scorer, student = default_scorer(), Student.load()
+    cut = scorer.judge_cut if scorer.judge_cut is not None else CUT
     rows = []
     for r, n, t, idx, rating, probs in judged_checkpoints(lstm_table(), scorer, student):
         nov = t["novelty"].to_numpy()
-        q, y = student_p_plausible(probs, CUT), (rating >= CUT).astype(float)
+        q, y = student_p_plausible(probs, cut), (rating >= cut).astype(float)
         row = {"run": r.run, "step": int(r.step), "val_loss": r.val_loss, "params": r.params, "n": n,
                "temperature": 1.0, "top_p": 1.0, "copy_rate": r.copy_rate, "novel_rate": r.novel_rate}
         for b in BARS:

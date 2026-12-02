@@ -188,6 +188,7 @@ class Scorer:
         needs = row["novel"] and row["gate_ok"]
         rating = self.judge.rating(name) if (self.judge and needs) else None
         row["judge_rating"] = float("nan") if rating is None else float(rating)
+        row["judged"] = bool(not needs or rating is not None)      # False: the judge owes this name a rating
         if self.plausibility_mode == "judge":
             row["plausible"] = bool(needs and rating is not None and rating >= self.judge_cut)
         else:
@@ -210,10 +211,14 @@ class Scorer:
         return self.judge.missing(cand)
 
     # ---- per batch ------------------------------------------------------
-    def table(self, names: list[str]) -> pd.DataFrame:
+    def table(self, names: list[str], strict: bool = True) -> pd.DataFrame:
+        """One row per sample. In judge mode a name the judge has not rated has no verdict:
+        strict=True raises MissingJudgments; strict=False returns the row with `judged` False
+        and `plausible` False, for callers that only need the novelty columns or that handle
+        the unjudged names themselves (scripts/eval_checkpoint.py estimates from a judged sample)."""
         names = [clean_sample(n) for n in names]
         self._prepare(names)
-        if self.plausibility_mode == "judge":
+        if self.plausibility_mode == "judge" and strict:
             missing = self.needs_judging(names)
             if missing:
                 raise MissingJudgments(missing)
@@ -221,17 +226,21 @@ class Scorer:
         df["first_occurrence"] = ~df["name"].duplicated()
         return df
 
-    def score(self, names: list[str]) -> dict:
+    def score(self, names: list[str], strict: bool = True) -> dict:
+        """Summary of a batch. With strict=False in judge mode, the two numbers that need a verdict
+        on every novel name (creativity_rate, plausible_rate_given_novel) are nan when some names
+        are unjudged; the caller fills them from an estimate."""
         if not names:
             raise ValueError("no samples to score")
-        df = self.table(names)
+        df = self.table(names, strict=strict)
+        complete = self.plausibility_mode != "judge" or bool(df["judged"].all())
         n = len(df)
         uniq = df[df["first_occurrence"]]
         novel = df[df["novel"]]
         rated = df["judge_rating"].dropna()
         out = {
             "n": n,
-            "creativity_rate": float(uniq["creative"].sum() / n),
+            "creativity_rate": float(uniq["creative"].sum() / n) if complete else math.nan,
             "diversity": float(len(uniq) / n),
             "novelty": float(df["novelty"].mean()),
             "plausibility": float(df["plausibility"].mean()),
@@ -246,7 +255,7 @@ class Scorer:
         out.update({
             "gate_fail_rate": float((~df["gate_ok"]).mean()),
             "splice_rate_among_novel": float(novel["splice"].mean()) if len(novel) else 0.0,
-            "plausible_rate_given_novel": float(novel["plausible"].mean()) if len(novel) else 0.0,
+            "plausible_rate_given_novel": (float(novel["plausible"].mean()) if len(novel) else 0.0) if complete else math.nan,
             "mean_judge_rating": float(rated.mean()) if len(rated) else math.nan,
             "creativity_rate_ngram": float(uniq["creative_ngram"].sum() / n),
             "plausibility_mode": self.plausibility_mode,

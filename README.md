@@ -307,7 +307,7 @@ than first stated (largest is 2.9 standard errors, not 4).
 ```bash
 pip install -r requirements.txt   # numpy, pandas, matplotlib, sentence-transformers; rapidfuzz optional
 python scripts/prepare_data.py    # data/processed/{train,val,test}.txt + meta.json
-python -m pytest tests            # 49 tests
+python -m pytest tests            # 50 tests
 ```
 
 `scorer_config.json` is already committed (version 2). **Do not rerun `scripts/calibrate.py`**:
@@ -452,6 +452,9 @@ python scripts/human_tasks.py import ratings_from_vraj.txt      # once per rater
 python scripts/human_tasks.py analyze --fill-judge --freeze
 ```
 
+After the freeze, `python scripts/regenerate.py --fill-judge` rebuilds every table and figure at the
+frozen cut from the saved samples (no weights needed; `--list` shows the steps).
+
 `import` turns a pasted result into `rater_<name>_A.csv`, `_B.csv` and `_repeats.csv`, and refuses
 an incomplete one. `analyze` reports agreement between raters, picks the judge's cut on the
 calibration half, runs the acceptance test on the test half, and with `--freeze` writes the result
@@ -477,7 +480,8 @@ training/train_lstm.py   trains one run or the whole grid, log-spaced checkpoint
                    loop is shared by training/train_transformer.py
 scripts/           prepare_data, calibrate, sanity_check, human_tasks, eval_checkpoint, make_figures,
                    summarize_runs, sensitivity, originality_dial, judge_pool, train_student, train_reference_lstm,
-                   summarize_recovery, error_sheet
+                   summarize_recovery, error_sheet, round2 (second rating round),
+                   regenerate (rebuild every table and figure, e.g. after the scorer freezes)
 experiments/       bases.py (starting checkpoints), decoding.py (temperature and top-p sweep),
                    rounds.py (post-training on fresh filtered samples), recovery.py (first pass, scoring)
 results/           checkpoints.csv (one row per scored checkpoint), summary.md, figures/, samples/,

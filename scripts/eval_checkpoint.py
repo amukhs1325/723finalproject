@@ -3,6 +3,7 @@
     python scripts/eval_checkpoint.py checkpoints/lstm_medium_s0/            # every step*.pt in a run
     python scripts/eval_checkpoint.py checkpoints/bigram.json                # or single files
     python scripts/eval_checkpoint.py <run dir> --fill-judge                 # also judge new names
+    python scripts/eval_checkpoint.py --rescore results/checkpoints.csv      # score a table again from saved samples
 
 Each checkpoint: 1,000 names at temperature 1, top-p 1, seed 0 (override with flags for
 the decoding sweep). Rows go to results/checkpoints.csv, keyed by checkpoint and sampling
@@ -71,6 +72,54 @@ def sample_file(sample_dir: Path, run: str, ck: Path, temperature: float, top_p:
     return sample_dir / run / f"{ck.stem}_t{temperature:g}_p{top_p:g}_s{seed}{size}.txt"
 
 
+def score_batches(name_lists: list[list[str]], scorer=None, fill_judge: bool = False,
+                  judge_sample: str | int = "200", quiet: bool = False) -> list[dict | None]:
+    """Score lists of samples the way every table in results/ is scored. One dict per list.
+
+    The dict is Scorer.score plus the judge-based estimate (student on every novel name, judge
+    on a random sample of them). Before the scorer freezes, creativity_rate is the 3-gram
+    version and the estimate sits beside it. After the freeze (judge mode) creativity_rate IS
+    the estimate, and a list whose sampled names the judge has not all rated gives None.
+    """
+    from cvl.scorer import clean_sample
+    scorer = scorer or default_scorer()
+    m = None if judge_sample == "all" else int(judge_sample)
+    student = Student.load() if STUDENT_PATH.exists() else None
+    cut = scorer.judge_cut if scorer.judge_cut is not None else PROVISIONAL_CUT
+    info = []
+    for names in name_lists:
+        tab = scorer.table([clean_sample(x) for x in names], strict=False)
+        novel = tab[tab["novel"] & tab["gate_ok"] & tab["first_occurrence"]]["name"].tolist()
+        info.append({"names": names, "novel": novel})
+    for b in info:
+        b["share"] = plausible_share(b["novel"], scorer.judge, student, cut, m)
+    unseen = list(dict.fromkeys(x for b in info for x in b["share"]["missing"]))
+    if unseen and fill_judge:
+        scorer.judge.fill(unseen, verbose=not quiet)
+        for b in info:
+            b["share"] = plausible_share(b["novel"], scorer.judge, student, cut, m)
+    elif unseen:
+        print(f"{len(unseen)} names need a judge rating; pass --fill-judge to send them")
+    out = []
+    for b in info:
+        sh, n = b["share"], len(b["names"])
+        if scorer.plausibility_mode == "judge" and sh["missing"]:
+            out.append(None)
+            continue
+        r = scorer.score(b["names"], strict=False)
+        scale = sh["n"] / n                      # unique novel gate-passing names per sample
+        r.update({
+            "creativity_rate_judge": None if sh["estimate"] is None else sh["estimate"] * scale,
+            "creativity_rate_se": None if sh["se"] is None else sh["se"] * scale,
+            "creativity_rate_student": sh["student_only"] * scale,
+            "judged_names": sh["judged"], "judge_method": sh["method"], "judge_cut_used": cut,
+        })
+        if scorer.plausibility_mode == "judge":
+            r["creativity_rate"], r["plausible_rate_given_novel"] = r["creativity_rate_judge"], sh["estimate"]
+        out.append(r)
+    return out
+
+
 def evaluate(jobs: list[dict], out: Path = RESULTS, fill_judge: bool = False, judge_sample: str | int = "200",
              scorer=None, quiet: bool = False) -> pd.DataFrame:
     """Sample, score and record a list of jobs; returns the new rows.
@@ -80,13 +129,10 @@ def evaluate(jobs: list[dict], out: Path = RESULTS, fill_judge: bool = False, ju
     One call judges all its unseen names together, so use one call per batch of work and never
     two processes at once: each would overwrite the other's additions to judge_cache.csv.
     """
-    scorer = scorer or default_scorer()
     val = load_split("val")
     sample_dir = out.parent / "samples"
-
-    # Phase 1: sample everything (no API calls).
     batches, loaded = [], {}
-    for job in jobs:
+    for job in jobs:                             # sample everything first (no API calls)
         ck = Path(job["ck"])
         n, temp, top_p, seed = job.get("n", 1000), job.get("temperature", 1.0), job.get("top_p", 1.0), job.get("seed", 0)
         model = loaded[ck] if ck in loaded else loaded.setdefault(ck, load_checkpoint(ck))
@@ -104,50 +150,10 @@ def evaluate(jobs: list[dict], out: Path = RESULTS, fill_judge: bool = False, ju
                             extra=job.get("extra", {})))
         if not quiet:
             print(f"sampled {rel(ck)} t={temp:g} p={top_p:g} n={n}", flush=True)
-
-    # Phase 2: decide which names the judge needs to see, and send the ones it has not seen.
-    m = None if judge_sample == "all" else int(judge_sample)
-    student = Student.load() if STUDENT_PATH.exists() else None
-    cut = scorer.judge_cut if scorer.judge_cut is not None else PROVISIONAL_CUT
-
-    def novel_names(names):
-        tab = scorer.table(names) if scorer.plausibility_mode != "judge" else None
-        if tab is None:                          # judge mode: avoid the table's completeness check
-            scorer._prepare([n for n in names])
-            return [n for n in dict.fromkeys(names) if n and scorer._cache[n]["novel"] and scorer._cache[n]["gate_ok"]]
-        keep = tab[tab["novel"] & tab["gate_ok"] & tab["first_occurrence"]]
-        return keep["name"].tolist()
-
-    from cvl.scorer import clean_sample
-    for b in batches:
-        b["clean"] = [clean_sample(x) for x in b["names"]]
-        b["novel"] = novel_names(b["clean"])
-        b["share"] = plausible_share(b["novel"], scorer.judge, student, cut, m)
-    unseen = list(dict.fromkeys(x for b in batches for x in b["share"]["missing"]))
-    if unseen and fill_judge:
-        scorer.judge.fill(unseen, verbose=not quiet)
-        for b in batches:
-            b["share"] = plausible_share(b["novel"], scorer.judge, student, cut, m)
-    elif unseen:
-        print(f"{len(unseen)} names need a judge rating; pass --fill-judge to send them")
-
-    # Phase 3: score and write.
-    rows = []
-    for b in batches:
-        r = scorer.score(b["names"]) if scorer.plausibility_mode != "judge" or not b["share"]["missing"] else None
-        if r is None:
-            continue
-        sh, n = b["share"], len(b["names"])
-        scale = sh["n"] / n                      # unique novel gate-passing names per sample
-        r.update({
-            "creativity_rate_judge": None if sh["estimate"] is None else sh["estimate"] * scale,
-            "creativity_rate_se": None if sh["se"] is None else sh["se"] * scale,
-            "creativity_rate_student": sh["student_only"] * scale,
-            "judged_names": sh["judged"], "judge_method": sh["method"], "judge_cut_used": cut,
-        })
-        rows.append({"run": b["run"], "checkpoint": rel(b["ck"]), "step": b["step"],
-                     "val_loss": b["val_loss"], "params": b["params"], "temperature": b["temperature"],
-                     "top_p": b["top_p"], "seed": b["seed"], **r, **b["extra"]})
+    scores = score_batches([b["names"] for b in batches], scorer, fill_judge, judge_sample, quiet)
+    rows = [{"run": b["run"], "checkpoint": rel(b["ck"]), "step": b["step"], "val_loss": b["val_loss"],
+             "params": b["params"], "temperature": b["temperature"], "top_p": b["top_p"], "seed": b["seed"],
+             **r, **b["extra"]} for b, r in zip(batches, scores) if r is not None]
     new = pd.DataFrame(rows)
     if len(new) and out.exists():
         old = pd.read_csv(out)
@@ -159,9 +165,39 @@ def evaluate(jobs: list[dict], out: Path = RESULTS, fill_judge: bool = False, ju
     return pd.DataFrame(rows)
 
 
+def rescore(table: Path, fill_judge: bool = False, judge_sample: str | int = "200", scorer=None,
+            quiet: bool = False) -> pd.DataFrame:
+    """Score every row of a results table again from its saved sample file. No model is loaded and
+    nothing is sampled, so this works without the weights and costs nothing unless the judge sample
+    of some row has changed. Used after the scorer freezes (scripts/regenerate.py)."""
+    table = Path(table)
+    old = pd.read_csv(table)
+    sample_dir = table.parent / "samples"
+    lists, at = [], []
+    for i, r in enumerate(old.itertuples()):
+        path = sample_file(sample_dir, r.run, Path(r.checkpoint), r.temperature, r.top_p, int(r.seed), int(r.n))
+        if path.exists():
+            lists.append(path.read_text(encoding="utf-8").split("\n")[:-1])
+            at.append(i)
+        elif not quiet:
+            print(f"no saved samples for {r.checkpoint} (t={r.temperature:g}, p={r.top_p:g}); row left as it is")
+    rows = old.to_dict("records")
+    done = 0
+    for i, r in zip(at, score_batches(lists, scorer, fill_judge, judge_sample, quiet)):
+        if r is not None:
+            rows[i].update(r)
+            done += 1
+    new = pd.DataFrame(rows)
+    new = new[list(old.columns) + [c for c in new.columns if c not in old.columns]]
+    new.to_csv(table, index=False)
+    if not quiet:
+        print(f"re-scored {done} of {len(old)} rows of {rel(table)}")
+    return new
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("paths", nargs="+", help="checkpoint files or run directories")
+    ap.add_argument("paths", nargs="*", help="checkpoint files or run directories")
     ap.add_argument("--n", type=int, default=1000)
     ap.add_argument("--temperature", type=float, default=1.0)
     ap.add_argument("--top-p", type=float, default=1.0)
@@ -170,7 +206,12 @@ def main() -> None:
     ap.add_argument("--fill-judge", action="store_true", help="send unseen names to the judge")
     ap.add_argument("--judge-sample", default="200",
                     help="novel names per checkpoint to judge: a number, or 'all' (default 200)")
+    ap.add_argument("--rescore", type=Path, metavar="TABLE",
+                    help="score every row of a results table again from its saved samples (no weights needed)")
     args = ap.parse_args()
+    if args.rescore:
+        rescore(args.rescore, fill_judge=args.fill_judge, judge_sample=args.judge_sample)
+        return
     ckpts = find_checkpoints(args.paths)
     if not ckpts:
         sys.exit("no checkpoints found")

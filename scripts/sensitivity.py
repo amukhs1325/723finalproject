@@ -41,7 +41,7 @@ from scipy.stats import spearmanr
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from cvl.data import ROOT  # noqa: E402
-from cvl.estimate import pick_sample, student_p_plausible  # noqa: E402
+from cvl.estimate import PROVISIONAL_CUT, pick_sample, student_p_plausible  # noqa: E402
 from cvl.plots import INK, MUTED, SERIES, SIZE_ORDER, plt, split_run  # noqa: E402
 from cvl.scorer import default_scorer  # noqa: E402
 from cvl.student import Student  # noqa: E402
@@ -50,13 +50,14 @@ from scripts.summarize_runs import by_size, md_table, summarize  # noqa: E402
 RESULTS = ROOT / "results"
 M = 200
 # name -> (judge cut, which novel names the definition keeps)
+# None: the scorer's own cut (scorer_config.json once frozen, 3.0 before that)
 JUDGED = {
-    "base": (3.0, lambda t: np.ones(len(t), bool)),
+    "base": (None, lambda t: np.ones(len(t), bool)),
     "strict_3.5": (3.5, lambda t: np.ones(len(t), bool)),
     "strict_4": (4.0, lambda t: np.ones(len(t), bool)),
-    "far": (3.0, lambda t: t["novelty"].to_numpy() >= 1 / 3 - 1e-9),
-    "no_splice": (3.0, lambda t: ~t["splice"].to_numpy()),
-    "atypical": (3.0, lambda t: t["plausibility"].to_numpy() < 0.5),
+    "far": (None, lambda t: t["novelty"].to_numpy() >= 1 / 3 - 1e-9),
+    "no_splice": (None, lambda t: ~t["splice"].to_numpy()),
+    "atypical": (None, lambda t: t["plausibility"].to_numpy() < 0.5),
 }
 FROM_TABLE = {"ngram": "creativity_rate_ngram", "heldout": "heldout_hit_rate"}
 LABELS = {"base": "base (judge ≥ 3)", "strict_3.5": "judge ≥ 3.5", "strict_4": "judge ≥ 4", "far": "far from training",
@@ -94,7 +95,7 @@ def judged_checkpoints(table: pd.DataFrame, scorer, student):
     for r in table.itertuples():
         path = RESULTS / "samples" / r.run / f"step{int(r.step)}_t1_p1_s0.txt"
         names = path.read_text(encoding="utf-8").split("\n")[:-1]
-        t = scorer.table(names)
+        t = scorer.table(names, strict=False)
         t = t[t["novel"] & t["gate_ok"] & t["first_occurrence"]].reset_index(drop=True)
         pos = {x: i for i, x in enumerate(t["name"])}
         sample = t["name"].tolist() if len(t) <= M else pick_sample(t["name"].tolist(), M)
@@ -106,6 +107,8 @@ def judged_checkpoints(table: pd.DataFrame, scorer, student):
 
 def main(arch: str = "lstm") -> None:
     scorer, student = default_scorer(), Student.load()
+    base_cut = scorer.judge_cut if scorer.judge_cut is not None else PROVISIONAL_CUT
+    LABELS["base"] = f"base (judge ≥ {base_cut:g})"
     table = runs_table(arch)
     if table.empty:
         sys.exit(f"no {arch} runs in results/checkpoints.csv")
@@ -115,6 +118,7 @@ def main(arch: str = "lstm") -> None:
         row = {"run": r.run, "step": int(r.step), "val_loss": r.val_loss, "params": r.params, "n": n,
                "temperature": 1.0, "top_p": 1.0, "copy_rate": r.copy_rate, "novel_rate": r.novel_rate}
         for key, (cut, rule) in JUDGED.items():
+            cut = base_cut if cut is None else cut
             row[key], row[key + "_se"] = domain_rate(rule(t), student_p_plausible(probs, cut), (rating >= cut).astype(float),
                                                      idx, n)
         for key, col in FROM_TABLE.items():
@@ -133,7 +137,8 @@ def main(arch: str = "lstm") -> None:
     d[["arch", "size", "run_seed"]] = pd.DataFrame(d["run"].map(split_run).tolist(), index=d.index)
     md = ["# Does the result depend on the definition of creativity?" + ("" if arch == "lstm" else f" ({arch})"), "",
           f"Regenerate with `python scripts/sensitivity.py{'' if arch == 'lstm' else ' ' + arch}`. The definitions were fixed before the numbers were",
-          "computed and all of them are shown. Judge cut is provisional (3.0) until the scorer freezes.", "",
+          "computed and all of them are shown. " + ("Judge cut from the frozen scorer." if scorer.judge_cut is not None
+                                                     else "Judge cut is provisional (3.0) until the scorer freezes."), "",
           "## 1. Eight definitions, same checkpoints", "",
           "Gap = rate at the step the other seeds say is best under that definition, minus the rate at this",
           "run's own lowest-loss checkpoint. Mean of 3 seeds, standard error from sampling.", ""]
@@ -159,12 +164,12 @@ def main(arch: str = "lstm") -> None:
     rho_ng = spearmanr(pn["judge"], pn["ngram_pct"]).statistic
     rho_len = spearmanr(pn["judge"], pn["length"]).statistic
     rho_nov = spearmanr(pn["judge"], pn["novelty"]).statistic
-    j, g3 = pn["judge"] >= 3.0, pn["ngram_pct"] >= 0.10
+    j, g3 = pn["judge"] >= base_cut, pn["ngram_pct"] >= 0.10
     md += ["## 2. Is the judge just the 3-gram model again?", "",
            f"{len(pn):,} distinct novel names from the grid that the judge rated.", "",
            f"* Spearman, judge rating vs. 3-gram percentile: {rho_ng:.2f}; vs. name length: {rho_len:.2f}; "
            f"vs. distance from the training set: {rho_nov:.2f}",
-           f"* Judge >= 3 and 3-gram >= 0.10 agree on {100 * (j == g3).mean():.1f}% of names. "
+           f"* Judge >= {base_cut:g} and 3-gram >= 0.10 agree on {100 * (j == g3).mean():.1f}% of names. "
            f"Judge passes {100 * j.mean():.1f}%, 3-gram passes {100 * g3.mean():.1f}%.",
            f"* Of names the 3-gram passes, the judge rejects {100 * (~j[g3]).mean():.1f}%. "
            f"Of names the 3-gram rejects, the judge passes {100 * j[~g3].mean():.1f}%.", ""]

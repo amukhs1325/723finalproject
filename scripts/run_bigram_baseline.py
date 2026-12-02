@@ -46,15 +46,22 @@ def main():
                [("top_p", p, 1.0, p) for p in TOP_PS]
     scorer = default_scorer()
     OUT.mkdir(parents=True, exist_ok=True)
-    rows, examples = [], []
+    from scripts.eval_checkpoint import score_batches
+    rows, examples, draws = [], [], []
     for sweep, value, temp, top_p in settings:
         for seed in SEEDS:
             names = sample(CKPT, N, temperature=temp, top_p=top_p, seed=seed)
+            draws.append(names)
             rows.append({"sweep": sweep, "value": value, "temperature": temp, "top_p": top_p,
-                         "seed": seed, "val_loss": val_loss, **scorer.score(names)})
+                         "seed": seed, "val_loss": val_loss})
             if seed == 0:
                 examples.append(f"{sweep}={value}: " + ", ".join(names[:12]))
-        print(f"{sweep}={value} done")
+    # scored like every checkpoint; after the scorer freezes this needs --fill-judge once
+    scores = score_batches(draws, scorer, fill_judge="--fill-judge" in sys.argv, quiet=True)
+    if any(r is None for r in scores):
+        sys.exit("some names have no judge rating yet; rerun with --fill-judge")
+    for row, r in zip(rows, scores):
+        row.update(r)
 
     df = pd.DataFrame(rows)
     df.to_csv(OUT / "bigram_sweep.csv", index=False)

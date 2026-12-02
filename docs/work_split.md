@@ -45,7 +45,7 @@ The report asks which files each of us wrote, so keep ownership as listed.
 | | Task | Needs |
 | --- | --- | --- |
 | A1 | Scorer v2, rating app and sheets, checkpoint evaluation | done in this PR |
-| A2 | Freeze the scorer: calibrate the judge on our ratings, run the acceptance test, regenerate sanity check and baseline | ratings from all three of us |
+| A2 | Freeze the scorer: calibrate the judge on our ratings, run the acceptance test, then `python scripts/regenerate.py --fill-judge` to rebuild every table and figure at the frozen cut | ratings from all three of us |
 | A3 | Figure script that redraws everything from `results/checkpoints.csv`: loss and creativity vs. step, tier shares vs. step | per-run and by-size figures done (`scripts/make_figures.py`, `results/figures/grid_lstm.png`), run summary done (`scripts/summarize_runs.py`); by-architecture figure done (`results/figures/architectures.png`) |
 | A3b | Judge with soft ratings, distilled student, corrected estimate, reference LSTM fixture | done, see `docs/judge_and_student.md` |
 | A4 | Follow-up ratings: names from an early, a lowest-loss and an overfit checkpoint, plus the best-decoding and post-trained models, to check the judge transfers to real model output and that the post-training gain is one a person sees | **page is up**: https://bloohunnits.github.io/723finalproject/round2/ (`outputs/human_study/ROUND2.md`); all three rate |
