@@ -1,7 +1,7 @@
 # Does the result depend on the definition of creativity?
 
 Regenerate with `python scripts/sensitivity.py`. The definitions were fixed before the numbers were
-computed and all of them are shown. Judge cut is provisional (3.0) until the scorer freezes.
+computed and all of them are shown. Judge cut from the frozen scorer.
 
 ## 1. Eight definitions, same checkpoints
 

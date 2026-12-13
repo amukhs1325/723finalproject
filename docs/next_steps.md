@@ -1,6 +1,6 @@
 # What is left, and who does it
 
-Written 2 December 2026. The report is due **Friday 18 December**.
+Written 2 December 2026, updated 13 December. The report is due **Friday 18 December**.
 
 **The code is finished.** Both model grids, the decoding sweep and the post-training
 experiment are trained, scored and written up (`README.md`, `results/`). What remains is
@@ -16,38 +16,42 @@ rating, labeling, merging and writing. Nothing below needs anyone to train a mod
 Figures: `results/figures/architectures.png` and `results/figures/recovery_plane.png`.
 Numbers: `results/summary.md` and `results/recovery.md`.
 
+## Update, 13 December
+
+The scorer is **frozen**: all three of us did the first rating page, the judge's cut came out
+at 3.0 (the provisional value) and the judge passed its acceptance test on the held-out half.
+Every table and figure was regenerated. The pretraining and post-training numbers did not
+move; the control sets and the bigram baseline did (they are scored with the judge now).
+Agreement numbers for the report are in `outputs/human_study/analysis.json` and in section 4 of
+`docs/report_outline.md`.
+
+What is left, by person. The short items at the top of each table block the last numbers in
+the report.
+
 ## Vraj
 
 | | What | Time | By |
 | --- | --- | --- | --- |
-| 1 | **First rating page**: https://bloohunnits.github.io/723finalproject/ . Send Andre the text block it shows at the end. This is the one thing blocking the final numbers: the judge's cut is set from all three of our ratings. | 15 min | Fri 4 Dec |
-| 2 | **Second rating page**: https://bloohunnits.github.io/723finalproject/round2/ . Same question, names from our own models. Send Andre the text block. | 10 min | Sun 6 Dec |
-| 3 | **Related work**: at least 10 papers, at most 1.5 columns. `docs/report_outline.md`, section 3, lists the themes and a starting paper for each. Read and check each one before citing it. | | Thu 10 Dec |
-| 4 | **Your report sections** (proposed below). | | Mon 14 Dec |
+| 1 | **Second rating page**: https://bloohunnits.github.io/723finalproject/round2/ . Same question, names from our own post-trained models. Send Andre the text block. Without it the post-training result has no human check. | 10 min | Mon 14 Dec |
+| 2 | **Related work**: at least 10 papers, at most 1.5 columns. `docs/report_outline.md`, section 3, lists the themes and a starting paper for each. Read and check each one before citing it. | | Tue 15 Dec |
+| 3 | **Your report sections** (below). | | Wed 16 Dec |
 
 ## Agastya
 
 | | What | Time | By |
 | --- | --- | --- | --- |
-| 1 | **Merge pull request #2, then #3**, in that order (#3 sits on top of #2). Nothing else has changed `main` since #1. | 5 min | Fri 4 Dec |
-| 2 | **Second rating page**: https://bloohunnits.github.io/723finalproject/round2/ . Send Andre the text block. | 10 min | Sun 6 Dec |
-| 3 | **Your report sections** (proposed below). | | Mon 14 Dec |
+| 1 | **Merge pull request #2, then #3**, in that order (#3 sits on top of #2). Nothing else has changed `main` since #1. The repository link goes to the course staff, so `main` has to have everything. | 5 min | Mon 14 Dec |
+| 2 | **Second rating page**: https://bloohunnits.github.io/723finalproject/round2/ . Send Andre the text block. | 10 min | Mon 14 Dec |
+| 3 | **Your report sections** (below). | | Wed 16 Dec |
 
 ## Andre
 
 | | What | Time | By |
 | --- | --- | --- | --- |
-| 1 | Second rating page, same as everyone. | 10 min | Sun 6 Dec |
-| 2 | Label the 150 names in `outputs/error_analysis/sheet.csv` (labels are listed at the top of `scripts/error_sheet.py`), then `python scripts/error_sheet.py analyze`. The report requires 100 to 200 hand-checked examples. | 20 min | Sun 6 Dec |
-| 3 | When a rater's text arrives: `python scripts/human_tasks.py import <file>` (first round) or `python scripts/round2.py import <file>` (second round). | | as they come |
-| 4 | Freeze, once the first-round ratings are in: `python scripts/human_tasks.py analyze --fill-judge --freeze`, then `python scripts/regenerate.py --fill-judge`. That rebuilds every table and figure at the final cut. Then update the numbers marked provisional in the README and the outline. | 1.5 h, mostly waiting | Mon 7 Dec |
-| 5 | Your report sections (proposed below). | | Mon 14 Dec |
-
-## One decision for the three of us
-
-If a third set of first-round ratings is not in by **Sunday 6 December**, do we freeze the
-scorer on two raters and say so in the report? Waiting longer leaves no time to regenerate
-the numbers before we write.
+| 1 | Second rating page, same as everyone. | 10 min | Mon 14 Dec |
+| 2 | Label the 150 names in `outputs/error_analysis/sheet.csv` (labels are listed at the top of `scripts/error_sheet.py`), then `python scripts/error_sheet.py analyze`. The report requires 100 to 200 hand-checked examples. | 20 min | Mon 14 Dec |
+| 3 | When second-round text arrives: `python scripts/round2.py import <file>`, and once all are in, `python scripts/regenerate.py --from round2`. | | as they come |
+| 4 | Your report sections (below). | | Wed 16 Dec |
 
 ## The report
 
@@ -70,13 +74,10 @@ Dates:
 
 | By | What |
 | --- | --- |
-| Fri 4 Dec | pull requests merged; Vraj's first-round ratings in |
-| Sun 6 Dec | second-round ratings in; error analysis labeled |
-| Mon 7 Dec | scorer frozen, all numbers final |
-| Wed 9 Dec | Exam 2 |
-| Thu 10 Dec | related-work paper list |
-| Mon 14 Dec | every section drafted in Overleaf |
-| Wed 16 Dec | full 8-page draft; Pangram check on the PDF and on pasted text |
+| Mon 14 Dec | pull requests merged; second-round ratings in; error analysis labeled |
+| Tue 15 Dec | related-work paper list |
+| Wed 16 Dec | every section drafted in Overleaf |
+| Thu 17 Dec | full 8-page draft; Pangram check on the PDF and on pasted text |
 | Fri 18 Dec | PDF to Gradescope; public repository link emailed to the course staff |
 
 ## If you want to check or rerun anything

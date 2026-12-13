@@ -1,4 +1,5 @@
 """Scorer tests. Run: python -m pytest tests  (or: python tests/test_scorer.py)"""
+import math
 import random
 import sys
 from pathlib import Path
@@ -122,9 +123,10 @@ def test_project_scorer_loads():
     except FileNotFoundError:
         return
     real = load_split("test")[:50]
-    r = s.score(real)
+    r = s.score(real, strict=False)     # frozen scorer is in judge mode; not every name is rated
     assert r["copy_rate"] == 0.0 and r["heldout_hit_rate"] == 1.0
-    assert r["creativity_rate"] > 0.5
+    assert r["novel_rate"] > 0.5
+    assert math.isnan(r["creativity_rate"]) or r["creativity_rate"] > 0.5
 
 
 if __name__ == "__main__":

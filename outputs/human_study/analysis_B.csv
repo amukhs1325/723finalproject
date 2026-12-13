@@ -1,0 +1,61 @@
+id,left,right,stratum,same
+1,poopbub,boorab,distant,False
+2,lbrixid,brixid,near_copy,False
+3,pantstroke,angstrom,distant,False
+4,grunt,grunty,derived,False
+5,trey,treydal,under meaning,False
+6,mokch,moloch,derived,False
+7,aessus,aengus,under meaning,False
+8,malstone,alston,under spelling,False
+9,kirrel,kiliel,under meaning,False
+10,livalar,advalur,distant,False
+11,arydaman,ardamar,under spelling,False
+12,lamara,lamar,derived,False
+13,mege,meg,respelling,False
+14,corgiss,corgius,near_copy,True
+15,cadh,cadha,under meaning,True
+16,leaugun,daugon,distant,False
+17,sapphira,saphira,near_copy,True
+18,rale,ral,respelling,False
+19,bartchast,bart,under meaning,False
+20,patel,pavel,under spelling,False
+21,beads,beans,under spelling,False
+22,dene,den,respelling,True
+23,simorn,simon,under spelling,False
+24,cevella,evella,near_copy,False
+25,lorenian,loren,derived,False
+26,balvenhamper,manhammer,distant,False
+27,balter,balor,derived,False
+28,assina,asina,respelling,True
+29,karri,khari,respelling,True
+30,laurian,ladrian,near_copy,False
+31,lura,luraan,derived,False
+32,endern,ender,under spelling,False
+33,gimblebop,bimblebop,near_copy,False
+34,bayeer,bayoer,under spelling,True
+35,kiara,kiaran,derived,False
+36,mirabella,mirabelle,near_copy,True
+37,elinor,elinnor,respelling,True
+38,stehlys,adelys,distant,False
+39,nrija,krija,under spelling,False
+40,illiam,billiam,near_copy,False
+41,guttarbles,bubbles,distant,False
+42,hasteilnlae,stella,distant,False
+43,elazas,elza,under meaning,False
+44,aera,aela,derived,False
+45,finnata,finnan,under meaning,False
+46,albom,abbot,distant,False
+47,oly,oli,respelling,True
+48,pyr,pyrs,derived,False
+49,fuindrick,fundrick,near_copy,False
+50,racone,raconis,derived,False
+51,mrzy,marty,distant,False
+52,pite,pyt,respelling,True
+53,aurin,auryn,respelling,True
+54,melisa,melissa,respelling,True
+55,raameris,rameris,near_copy,True
+56,valana,vala,derived,False
+57,lean,leanne,respelling,True
+58,raex,raen,under meaning,False
+59,gyth,gyt,derived,True
+60,korah,cora,respelling,True

@@ -1,7 +1,7 @@
 # Originality as a dial
 
 Regenerate with `python scripts/originality_dial.py`. Written after the LSTM results were seen, so on
-these runs it describes; it does not test. Judge cut is provisional (3.0) until the scorer freezes.
+these runs it describes; it does not test. Judge cut from the frozen scorer.
 
 A name counts if it is creative under the base definition and its spelling distance from the nearest
 training name is at least the bar. 1/6 is the base score. Gap = rate at the step the other seeds say

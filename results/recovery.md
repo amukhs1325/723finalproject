@@ -3,7 +3,7 @@
 Regenerate with `python scripts/summarize_recovery.py`. Design and predictions: `docs/recovery_plan.md`,
 written before these runs. Starting point: the lowest-loss checkpoint of each medium run, both
 architectures. Every number is the mean of 3 seeds; ± is its standard error (the judged sample plus the
-draw of 1,000 names). The judge cut is provisional (3.0) until the scorer freezes.
+draw of 1,000 names). Judge cut 3.0 from the frozen scorer.
 
 ## How much does post-training add, under each version of creativity?
 

@@ -31,6 +31,17 @@ ARM_NAMES = {"base": "starting checkpoint (lowest loss)", "decoding": "best deco
              "rounds_atypical": "fresh samples, atypical filter", "rounds_nosplice": "fresh samples, no-splice filter"}
 SENS_KEY = {"base": "base", "atypical": "atypical", "nosplice": "no_splice"}
 
+def _frozen_note() -> str:
+    import json
+    from pathlib import Path
+    cut = json.loads((Path(__file__).resolve().parents[1] / "scorer_config.json").read_text()).get("judge_cut")
+    return (f"Judge cut {cut} from the frozen scorer." if cut is not None
+            else "The judge cut is provisional (3.0) until the scorer freezes.")
+
+
+FROZEN_NOTE = _frozen_note()
+
+
 
 def mean_se(values, ses) -> tuple[float, float]:
     """Mean of per-seed values and the standard error of that mean from the per-seed errors."""
@@ -273,7 +284,7 @@ def main() -> None:
           "Regenerate with `python scripts/summarize_recovery.py`. Design and predictions: `docs/recovery_plan.md`,",
           "written before these runs. Starting point: the lowest-loss checkpoint of each medium run, both",
           "architectures. Every number is the mean of 3 seeds; ± is its standard error (the judged sample plus the",
-          "draw of 1,000 names). The judge cut is provisional (3.0) until the scorer freezes.", "",
+          "draw of 1,000 names). " + FROZEN_NOTE, "",
           "## How much does post-training add, under each version of creativity?", "",
           "Each row is the arm trained for that version, scored under that version, after 64 rounds of fresh",
           "samples (3,200 steps).", "",

@@ -9,13 +9,13 @@ peaks with where validation loss bottoms out.
 
 **Status:** data, shared sampling code and the bigram baseline are done. The creativity scorer
 is at v2 (novelty views, length gate, cached LLM judge with a distilled local student) and
-**not frozen yet**: it freezes once the three of us have done the 15-minute rating app (see
-Human study below). Design and evidence are in `docs/evaluation_plan.md` and
+**frozen on 13 December 2026** from the ratings of all three of us (judge cut 3.0, acceptance
+test passed on the held-out half; see Human study below and `outputs/human_study/analysis.json`). Design and evidence are in `docs/evaluation_plan.md` and
 `docs/judge_and_student.md`. Both model grids are trained and scored: LSTM and transformer,
 3 sizes × 3 seeds each, 504 checkpoints in `results/checkpoints.csv`, summarized in
 `results/summary.md` and drawn in `results/figures/grid_lstm.png` and `grid_transformer.png`
-(see LSTM runs and Transformer runs below). Those numbers use a provisional judge cut and get
-recomputed, at no API cost, when the scorer freezes. The decoding sweep and the
+(see LSTM runs and Transformer runs below). Those numbers were regenerated at the frozen cut with `python scripts/regenerate.py`; the cut
+equals the provisional one, so none of them moved. The decoding sweep and the
 post-training experiment are done too (see Post-training from the lowest-loss checkpoint below,
 `results/recovery.md`). Still
 open: the third set of ratings and the freeze, the second rating round (page is up, see
@@ -101,7 +101,7 @@ creativity at the step the *other* seeds of that size say is most creative. Choo
 from other seeds matters: the highest of 28 noisy numbers overstates the peak, so a run never
 picks its own.
 
-What the nine runs show so far (provisional cut, scorer not frozen):
+What the nine runs show (frozen scorer):
 
 | | small | medium | large |
 | --- | --- | --- | --- |
@@ -388,18 +388,18 @@ before any model output):
 
 ## Sanity check (`python scripts/sanity_check.py`, about 1 minute with RapidFuzz)
 
-Scorer v2 with the 3-gram as the plausibility signal, which is the setting until the judge is
-switched on at the freeze. These numbers will be regenerated then.
+Frozen scorer (judge as the plausibility signal, cut 3.0). The creativity rate is estimated
+from a judged sample, so it is not a multiple of 1/1,000.
 
 | 1,000 names from | creativity rate | novel rate | copy rate | diversity |
 | --- | --- | --- | --- | --- |
-| real held-out names | 0.718 | 0.830 | 0.000 | 1.000 |
-| char-RNN output | 0.614 | 0.670 | 0.183 | 0.952 |
-| bigram model | 0.373 | 0.805 | 0.055 | 0.830 |
-| shuffled letters of real names | 0.236 | 0.974 | 0.003 | 1.000 |
-| one-letter edits of training names | 0.212 | 0.420 | 0.020 | 1.000 |
-| random strings | 0.024 | 0.993 | 0.001 | 1.000 |
-| 20 names repeated | 0.017 | 1.000 | 0.000 | 0.020 |
+| real held-out names | 0.736 | 0.830 | 0.000 | 1.000 |
+| char-RNN output | 0.586 | 0.670 | 0.183 | 0.952 |
+| bigram model | 0.271 | 0.805 | 0.055 | 0.830 |
+| shuffled letters of real names | 0.307 | 0.974 | 0.003 | 1.000 |
+| one-letter edits of training names | 0.226 | 0.420 | 0.020 | 1.000 |
+| random strings | 0.045 | 0.993 | 0.001 | 1.000 |
+| 20 names repeated | 0.020 | 1.000 | 0.000 | 0.020 |
 | copied training names | 0.000 | 0.000 | 1.000 | 1.000 |
 
 Known limits:

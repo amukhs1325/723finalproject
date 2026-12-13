@@ -5,9 +5,9 @@ project's code and results on 2 December 2026.
 
 **How to use it** (the course rule, restated from `docs/work_split.md`): the owner of a section
 writes it from these fragments in their own words. Nothing here is pasted into Overleaf, and
-no draft goes back to an AI to be reworded. Numbers marked *(provisional)* use the judge cut of
-3.0 and are regenerated after the scorer freezes; check them against the file named beside
-them before submitting.
+no draft goes back to an AI to be reworded. The scorer was frozen on 13 December from all three
+raters (judge cut 3.0) and every table was regenerated; check each number against the file named
+beside it before submitting.
 
 Report rules from the template: at least 8 pages excluding references, NAACL two-column, at
 least 10 papers cited, several tables and plots, due Friday 18 December.
@@ -92,17 +92,24 @@ Annotation (required: who, how, agreement):
 
 * round 1: 120 names rated 1 to 5 on "could this be the given name of a fantasy character", plus 60 pairs "same name or different"; a web page, each rater alone, own random order, 10 names shown twice, response times recorded; raters blind to where a name came from
 * names drawn to span the range: real held-out names, edited names, shuffled, random strings, bigram and char-RNN samples
-* half of the 120 sets the judge's cut, the other half tests the judge; the test half has not been looked at
-* raters so far: Andre, Agastya; Vraj pending *(fill agreement numbers from `analysis.json` after the freeze: Krippendorff's alpha, rater-to-rater Spearman, self-consistency on the 10 repeats, judge against mean human rating, 3-gram against mean human rating, acceptance test pass or fail)*
-* calibration half only, two raters *(provisional)*: rater-to-rater Spearman 0.73, same side of 3 on 83% of names
-* pairs task so far: the two raters differ on the spelling and sound rules (one calls most of those pairs the same name, the other some of them); neither accepts the embedding rule
+* half of the 120 sets the judge's cut, the other half tests the judge; the test half was opened once, at the freeze on 13 December
+* raters: Andre, Agastya, Vraj; numbers in `outputs/human_study/analysis.json`
+* agreement on the 120 names: Krippendorff's alpha (ordinal) 0.50; mean rater-to-rater Spearman 0.53
+* self-consistency on the 10 repeated names, same rating both times / within one point: Agastya 60% / 80%, Andre 20% / 70%, Vraj 0% / 50%; median time per name 1.7 s, 1.5 s, 1.0 s
+* judge cut chosen on the calibration half: expected rating >= 3.0 (kappa 0.66 there)
+* test half, Spearman with the mean human rating: judge 0.77, distilled student 0.79, 3-gram 0.59
+* test half, plausible yes/no against humans: accuracy 0.69, Cohen's kappa 0.40
+* acceptance test (fixed beforehand: judge beats the 3-gram and is within 0.10 of rater-to-rater agreement): passed
+* mean rating by source, human / judge: real held-out 3.54 / 4.43; char-RNN 3.59 / 4.43; 5-gram 3.02 / 3.96; 3-gram 2.58 / 3.39; bigram 2.27 / 3.32; shuffled 2.03 / 2.58; random strings 1.43 / 1.68 (judge rates higher than we do across the board, same ordering)
+* pairs task, three raters, Krippendorff's alpha (nominal) 0.41; share of pairs called the same name: respelling 0.83, near copy 0.40, derived 0.08, under the spelling threshold 0.13, under the meaning threshold 0.13, distant 0.00
+  * reading: the sound rule matches what we call the same name; the embedding (derived) rule does not
 * round 2 (pending): 180 names from the lowest-loss model, its best decoding setting and four post-trained models, same question, blind; `results/round2.md` when rated
 * error analysis labels: 150 names labeled by hand, section 7
 
 ## 5. Baselines
 
-* character bigram with Witten-Bell smoothing: the floor; creativity 0.37 at temperature 1 *(3-gram version of the score)*, best decoding setting 0.46
-* control sets through the scorer, `outputs/sanity_check.csv` *(3-gram version)*: real held-out names 0.72; copied training names 0.00; one-letter edits 0.21; shuffled letters 0.24; random strings 0.02; a list of 20 names repeated 0.02; the dataset author's char-RNN samples 0.61
+* character bigram with Witten-Bell smoothing: the floor; creativity 0.30 ± 0.02 at temperature 1 (3 seeds), best decoding setting 0.37 (top-p 0.8); `outputs/baseline/bigram_summary.csv`
+* control sets through the scorer, `outputs/sanity_check.csv`: real held-out names 0.74; copied training names 0.00; one-letter edits 0.23; shuffled letters 0.31; random strings 0.05; a list of 20 names repeated 0.02; the dataset author's char-RNN samples 0.59; bigram 0.27
   * reading: the score rejects copies, noise and repetition, and real unseen names set the reference level
 * 3-gram plausibility as the baseline for the judge: the judge is adopted only if it tracks the human ratings better than the 3-gram on the held-out half
 * decoding as the baseline for post-training: temperature 0.5 to 1.5 and top-p 0.5 to 0.95 on the lowest-loss checkpoints; best is top-p 0.9 to 0.95, creativity 0.75 (LSTM) and 0.78 (transformer); at top-p 0.9 the model can no longer produce half of the real held-out names
@@ -129,7 +136,7 @@ Models and runs
 * 3 seeds each; every checkpoint: 1,000 samples at temperature 1, scored
 * comparing "most creative checkpoint" with "lowest-loss checkpoint" without picking the best of 28 noisy numbers: the creative step for a run is chosen by the other two seeds
 
-Pretraining result (Fig. 1, Tab. 3) *(provisional)*
+Pretraining result (Fig. 1, Tab. 3)
 
 * lowest validation loss: LSTM 2.366 / 2.363 / 2.365, transformer 2.397 / 2.394 / 2.397; bigger models get there sooner (steps 1,601 / 976 / 464 for the LSTM)
 * creativity at that checkpoint: LSTM 0.719 / 0.700 / 0.692, transformer 0.710 / 0.717 / 0.710
@@ -138,7 +145,7 @@ Pretraining result (Fig. 1, Tab. 3) *(provisional)*
 * loss is not the score: at 0.2 nats above the minimum, the overfit side scores 0.68 and the undertrained side 0.48 (small LSTM); LSTM loss lower than transformer loss by 0.03 at every size, creativity level
 * robustness: stricter judge cuts and the 3-gram in place of the judge give the same picture; two stricter versions of the score (not a splice, plausible but atypical) peak a little before the loss minimum for the LSTM and the small transformer but not for the medium and large transformer; reported as not robust
 
-Post-training (Fig. 2, Tab. 4, Tab. 5) *(provisional)*
+Post-training (Fig. 2, Tab. 4, Tab. 5)
 
 * design and predictions committed to the repository before the runs (`docs/recovery_plan.md`)
 * start: lowest-loss checkpoint of each medium run, both architectures, 3 seeds
@@ -187,7 +194,7 @@ Facts to draw on (each of us writes our own):
 * for these models and this score, stopping at the lowest validation loss gives as creative a model as any point of pretraining
 * that is a statement about where likelihood training goes, not a ceiling: optimizing the score directly finds more creative models at clearly higher loss
 * the more the score asks for originality, the larger the gain and the larger the loss paid
-* limits: one dataset, small models, one judge model, a provisional cut until the third rater; post-trained names graded by the judge only until round 2 is in; a model trained against a learned filter learns the filter
+* limits: one dataset, small models, one judge model; moderate rater agreement (alpha 0.50) and one rater with low self-consistency; post-trained names graded by the judge only until round 2 is in; a model trained against a learned filter learns the filter
 * what we would do next: human ratings in the loop; a filter the model cannot satisfy with punctuation; larger models; a second domain
 
 ## 10. AI Disclosure
@@ -199,9 +206,10 @@ Facts to draw on (each of us writes our own):
 
 ---
 
-## Numbers that will change at the freeze
+## Numbers after the freeze
 
-Everything marked *(provisional)*: the judge cut is set on our ratings, then
-`results/summary.md`, `results/sensitivity*.md` and `results/recovery.md` are regenerated from
-the cache at no cost. The pretraining findings were the same under cuts of 3.0, 3.5 and 4.0; the
-post-training runs have only been scored at 3.0.
+Frozen 13 December 2026, three raters, cut 3.0 (the same value as the provisional cut).
+`results/summary.md`, `results/sensitivity*.md` and `results/recovery.md` were regenerated and
+did not change. The control sets and the bigram baseline did change, because they were scored
+with the 3-gram before and with the judge now (section 5 has the new values). Still open:
+`results/round2.md` (second rating round) and `results/errors.md` (error analysis).

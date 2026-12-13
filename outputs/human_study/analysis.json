@@ -1,0 +1,29 @@
+{
+  "task_A": {
+    "raters": [
+      "agastya",
+      "andre",
+      "vraj"
+    ],
+    "alpha_ordinal": 0.5031313828170634,
+    "human_pair_spearman": 0.5252029946117385,
+    "judge_cut": 3.0,
+    "judge_spearman_test": 0.7708013566579377,
+    "ngram_spearman_test": 0.5896206416617574,
+    "student_spearman_test": 0.785826469835472,
+    "accuracy_test": 0.6935483870967742,
+    "kappa_test": 0.39836567926455574,
+    "acceptance": true
+  },
+  "task_B": {
+    "alpha_nominal": 0.41494577328777293,
+    "same_rate_by_stratum": {
+      "derived": 0.083,
+      "distant": 0.0,
+      "near_copy": 0.4,
+      "respelling": 0.833,
+      "under meaning": 0.125,
+      "under spelling": 0.125
+    }
+  }
+}
