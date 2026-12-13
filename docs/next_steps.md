@@ -49,7 +49,7 @@ the report.
 | | What | Time | By |
 | --- | --- | --- | --- |
 | 1 | Second rating page, same as everyone. | 10 min | Mon 14 Dec |
-| 2 | Label the 150 names in `outputs/error_analysis/sheet.csv` (labels are listed at the top of `scripts/error_sheet.py`), then `python scripts/error_sheet.py analyze`. The report requires 100 to 200 hand-checked examples. | 20 min | Mon 14 Dec |
+| 2 | **Error analysis labels**: https://bloohunnits.github.io/723finalproject/errors/ . 150 generated names, one at a time, six buttons. Any one of us can do it; send Andre the text block. Then `python scripts/error_sheet.py import <file>` and `python scripts/error_sheet.py analyze`. The report requires 100 to 200 hand-checked examples. | 15 min | Mon 14 Dec |
 | 3 | When second-round text arrives: `python scripts/round2.py import <file>`, and once all are in, `python scripts/regenerate.py --from round2`. | | as they come |
 | 4 | Your report sections (below). | | Wed 16 Dec |
 

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Error analysis labels</title>
+<style>
+:root{--bg:#f6f5f1;--ink:#1c1c1a;--mute:#6b6a65;--line:#d9d6cc;--card:#fff;--acc:#274c8f}
+@media (prefers-color-scheme:dark){:root{--bg:#161614;--ink:#eceae4;--mute:#a09d94;--line:#3a3934;--card:#22211e;--acc:#8fb0ee}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:560px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:20px;margin:6px 0 10px}
+p{margin:8px 0}
+.mute{color:var(--mute);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin:14px 0}
+.name{font-size:38px;font-weight:650;text-align:center;letter-spacing:.5px;word-break:break-word;margin:6px 0 2px}
+.near{text-align:center;color:var(--mute);margin-bottom:6px}
+.near b{color:var(--ink);font-weight:600}
+button{font:inherit;color:inherit;cursor:pointer}
+.opt{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin:7px 0}
+.opt:hover,.opt:focus-visible{border-color:var(--acc);outline:none}
+.opt.sel{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.opt kbd{font:12px ui-monospace,monospace;color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.opt b{min-width:82px}
+.opt span{color:var(--mute);font-size:14px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:8px 0 2px}
+.bar i{display:block;height:100%;background:var(--acc)}
+input,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%}
+textarea{height:170px;font:12px ui-monospace,monospace}
+</style></head><body><main id="app"></main>
+<script>
+const ITEMS = [{"id": 1, "name": "alsuty", "near": "maleuth"}, {"id": 2, "name": "yjante", "near": "dante"}, {"id": 3, "name": "jackeus", "near": "jaceus"}, {"id": 4, "name": "kuzgtasn", "near": "dugan"}, {"id": 5, "name": "o'kan", "near": "okan"}, {"id": 6, "name": "ken", "near": "ken"}, {"id": 7, "name": "varanna", "near": "haranna"}, {"id": 8, "name": "ahangir", "near": "angir"}, {"id": 9, "name": "keth", "near": "keth"}, {"id": 10, "name": "cordiel", "near": "cordie"}, {"id": 11, "name": "saraghmatedr", "near": "araglar"}, {"id": 12, "name": "darradr", "near": "arran"}, {"id": 13, "name": "kakae", "near": "nakae"}, {"id": 14, "name": "artwin", "near": "hartwin"}, {"id": 15, "name": "kaesten", "near": "aeren"}, {"id": 16, "name": "ararul", "near": "amaril"}, {"id": 17, "name": "danisa", "near": "danica"}, {"id": 18, "name": "torrin", "near": "torrin"}, {"id": 19, "name": "binkerrotfe", "near": "berome"}, {"id": 20, "name": "mack", "near": "ack"}, {"id": 21, "name": "allien", "near": "allie"}, {"id": 22, "name": "ekra", "near": "ekara"}, {"id": 23, "name": "arrayne", "near": "arryne"}, {"id": 24, "name": "kaleme", "near": "calem"}, {"id": 25, "name": "arglewio", "near": "abaewin"}, {"id": 26, "name": "lino", "near": "lin"}, {"id": 27, "name": "fennha", "near": "enna"}, {"id": 28, "name": "hirv", "near": "hiro"}, {"id": 29, "name": "scrumpaerd", "near": "crumpet"}, {"id": 30, "name": "kaai", "near": "kanai"}, {"id": 31, "name": "juogha", "near": "juditha"}, {"id": 32, "name": "arin", "near": "arin"}, {"id": 33, "name": "quaria", "near": "quarian"}, {"id": 34, "name": "terkin", "near": "twerkin"}, {"id": 35, "name": "pain", "near": "paine"}, {"id": 36, "name": "ordoen", "near": "o'dolen"}, {"id": 37, "name": "sja-dayna", "near": "dayna"}, {"id": 38, "name": "dilan", "near": "dilan"}, {"id": 39, "name": "ranlomar", "near": "langlomar"}, {"id": 40, "name": "rael", "near": "rael"}, {"id": 41, "name": "hilligra", "near": "killira"}, {"id": 42, "name": "asunira", "near": "alunira"}, {"id": 43, "name": "lythie", "near": "kythe"}, {"id": 44, "name": "miruci", "near": "miri"}, {"id": 45, "name": "uirgig", "near": "birgir"}, {"id": 46, "name": "ryniri", "near": "ranira"}, {"id": 47, "name": "borgi", "near": "borg"}, {"id": 48, "name": "kelys", "near": "kelos"}, {"id": 49, "name": "yliedrum", "near": "aliem"}, {"id": 50, "name": "tarrena", "near": "tarren"}, {"id": 51, "name": "krifk-doupsh", "near": "dimdops"}, {"id": 52, "name": "miric", "near": "miri"}, {"id": 53, "name": "fellian", "near": "ellian"}, {"id": 54, "name": "hyscuko", "near": "yuko"}, {"id": 55, "name": "taslyn", "near": "talyn"}, {"id": 56, "name": "eskar", "near": "esar"}, {"id": 57, "name": "'arkuus", "near": "markous"}, {"id": 58, "name": "hraggar", "near": "araglar"}, {"id": 59, "name": "seloira", "near": "seldira"}, {"id": 60, "name": "oranthvuertpeya", "near": "aetheldreda"}, {"id": 61, "name": "brelaria", "near": "behlaria"}, {"id": 62, "name": "feldrin", "near": "eldrin"}, {"id": 63, "name": "wak", "near": "twak"}, {"id": 64, "name": "shat", "near": "shat"}, {"id": 65, "name": "cak", "near": "cai"}, {"id": 66, "name": "gaindir", "near": "galadir"}, {"id": 67, "name": "hrnuggarm", "near": "erigarm"}, {"id": 68, "name": "havon", "near": "davon"}, {"id": 69, "name": "tr'gadin", "near": "arkadin"}, {"id": 70, "name": "klal", "near": "kal"}, {"id": 71, "name": "taspurcedga", "near": "amaurea"}, {"id": 72, "name": "borec", "near": "borek"}, {"id": 73, "name": "damadiona", "near": "dramadon"}, {"id": 74, "name": "alastayr", "near": "alastair"}, {"id": 75, "name": "king", "near": "kling"}, {"id": 76, "name": "ramalia", "near": "amalia"}, {"id": 77, "name": "odrian", "near": "adrian"}, {"id": 78, "name": "isca", "near": "iscah"}, {"id": 79, "name": "sibmilda", "near": "similli"}, {"id": 80, "name": "yaslia", "near": "yasla"}, {"id": 81, "name": "thiste", "near": "thistle"}, {"id": 82, "name": "krocus", "near": "krocus"}, {"id": 83, "name": "arelos", "near": "acrelos"}, {"id": 84, "name": "athara", "near": "nathara"}, {"id": 85, "name": "sharin", "near": "sharvin"}, {"id": 86, "name": "cavariin", "near": "kaladriin"}, {"id": 87, "name": "abson", "near": "aeson"}, {"id": 88, "name": "merrock", "near": "merrick"}, {"id": 89, "name": "rewwyn", "near": "aelwyn"}, {"id": 90, "name": "alfia", "near": "altia"}, {"id": 91, "name": "ferzlai", "near": "ferelias"}, {"id": 92, "name": "ovelona", "near": "velona"}, {"id": 93, "name": "cesandra", "near": "candra"}, {"id": 94, "name": "khiera", "near": "kheera"}, {"id": 95, "name": "giph", "near": "saiph"}, {"id": 96, "name": "ketien", "near": "zethien"}, {"id": 97, "name": "squora", "near": "quara"}, {"id": 98, "name": "donaraan", "near": "donagan"}, {"id": 99, "name": "naewyrn", "near": "faewyn"}, {"id": 100, "name": "ranthor", "near": "ganthor"}, {"id": 101, "name": "gummestriears", "near": "austrija"}, {"id": 102, "name": "havne", "near": "havve"}, {"id": 103, "name": "azrok", "near": "arrok"}, {"id": 104, "name": "kelwynn", "near": "aelwyn"}, {"id": 105, "name": "reikind", "near": "reiki"}, {"id": 106, "name": "icwin", "near": "binwin"}, {"id": 107, "name": "vompayre", "near": "voltaire"}, {"id": 108, "name": "anander", "near": "avander"}, {"id": 109, "name": "azurdeya", "near": "azura"}, {"id": 110, "name": "arans", "near": "aranys"}, {"id": 111, "name": "jillby", "near": "jilly"}, {"id": 112, "name": "copper", "near": "copper"}, {"id": 113, "name": "qix", "near": "dix"}, {"id": 114, "name": "cyjaro", "near": "calaron"}, {"id": 115, "name": "evane", "near": "evan"}, {"id": 116, "name": "jyra", "near": "kyra"}, {"id": 117, "name": "oriandi", "near": "orian"}, {"id": 118, "name": "oola", "near": "iola"}, {"id": 119, "name": "hrow", "near": "crow"}, {"id": 120, "name": "greskic", "near": "dreckir"}, {"id": 121, "name": "kridwyin", "near": "ariawyn"}, {"id": 122, "name": "urtryah", "near": "azaryah"}, {"id": 123, "name": "omara", "near": "amara"}, {"id": 124, "name": "sera", "near": "sera"}, {"id": 125, "name": "caulsh", "near": "caulis"}, {"id": 126, "name": "arlae", "near": "arla"}, {"id": 127, "name": "chedda", "near": "cheddar"}, {"id": 128, "name": "jahk", "near": "jak"}, {"id": 129, "name": "vonn", "near": "conn"}, {"id": 130, "name": "tycka", "near": "myka"}, {"id": 131, "name": "cearg", "near": "cleary"}, {"id": 132, "name": "alanue", "near": "akane"}, {"id": 133, "name": "thitth", "near": "thoth"}, {"id": 134, "name": "jynn", "near": "cynn"}, {"id": 135, "name": "waemeltiovs", "near": "caelestius"}, {"id": 136, "name": "moradon", "near": "morador"}, {"id": 137, "name": "pann", "near": "phann"}, {"id": 138, "name": "omeneg", "near": "oenel"}, {"id": 139, "name": "edryn", "near": "edren"}, {"id": 140, "name": "atheron", "near": "atherin"}, {"id": 141, "name": "bsurrshaf", "near": "burleaf"}, {"id": 142, "name": "bjrnhus", "near": "barinthus"}, {"id": 143, "name": "inara", "near": "innara"}, {"id": 144, "name": "wahlbatonsting", "near": "alanin"}, {"id": 145, "name": "vira", "near": "viara"}, {"id": 146, "name": "ilvara", "near": "ilvaria"}, {"id": 147, "name": "aelysa", "near": "aelya"}, {"id": 148, "name": "rujchothus", "near": "casthus"}, {"id": 149, "name": "kyran", "near": "kyrian"}, {"id": 150, "name": "yugge", "near": "pudge"}];
+const LABELS = [
+  ["good", "works as a new fantasy name"],
+  ["variant", "same name as the one beside it, or a trivial respelling"],
+  ["fragment", "a piece of a name, or two names run together"],
+  ["gibberish", "unpronounceable or random"],
+  ["real", "an ordinary real-world name or word"],
+  ["other", "anything else (you can add a note)"]];
+const KEY = "cvl_error_labels_v1";
+let S = { who: "", i: 0, ans: {} };
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.ans) S = s; } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const app = document.getElementById("app");
+const el = (tag, attrs, ...kids) => { const n = document.createElement(tag); for (const k in (attrs || {})) { if (k === "class") n.className = attrs[k]; else if (k.startsWith("on")) n.addEventListener(k.slice(2), attrs[k]); else n.setAttribute(k, attrs[k]); } for (const c of kids) n.append(c); return n; };
+const done = () => Object.keys(S.ans).length;
+
+function start() {
+  const inp = el("input", { placeholder: "your first name", value: S.who });
+  const go = () => { const w = inp.value.trim().toLowerCase().replace(/[^a-z]/g, ""); if (!w) { inp.focus(); return; } S.who = w; save(); render(); };
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+  app.replaceChildren(
+    el("h1", null, "Error analysis: label " + ITEMS.length + " generated names"),
+    el("p", null, "Each screen shows one name our models generated and the closest name in the training data. Pick the label that fits best. Go with your first read; there is no right answer."),
+    el("p", { class: "mute" }, "About 15 minutes. Number keys 1 to 6 work. Progress is saved on this device, so you can stop and come back. Please do not open key.csv before you finish."),
+    el("div", { class: "card" }, inp, el("p", null, el("button", { class: "btn", onclick: go }, done() ? "Continue" : "Start"))));
+  inp.focus();
+}
+
+function pick(lab) {
+  const it = ITEMS[S.i]; let note = (S.ans[it.id] || {}).note || "";
+  if (lab === "other") { const n = prompt("Optional note: what is it?", note); note = n === null ? note : n; }
+  S.ans[it.id] = { label: lab, note: lab === "other" ? note : "" };
+  if (S.i < ITEMS.length - 1) S.i++; else S.i = ITEMS.length;
+  save(); render();
+}
+
+function question() {
+  const it = ITEMS[S.i], cur = (S.ans[it.id] || {}).label;
+  app.replaceChildren(
+    el("div", { class: "row mute" }, el("span", null, (S.i + 1) + " of " + ITEMS.length), el("span", null, done() + " labeled")),
+    el("div", { class: "bar" }, Object.assign(el("i"), { style: "width:" + (100 * done() / ITEMS.length) + "%" })),
+    el("div", { class: "card" }, el("div", { class: "name" }, it.name), el("div", { class: "near" }, "closest training name: ", el("b", null, it.near))),
+    ...LABELS.map(([lab, desc], k) => el("button", { class: "opt" + (cur === lab ? " sel" : ""), onclick: () => pick(lab) }, el("kbd", null, String(k + 1)), el("b", null, lab), el("span", null, desc))),
+    el("div", { class: "row", style: "margin-top:12px" },
+      el("button", { class: "btn ghost", onclick: () => { if (S.i > 0) { S.i--; save(); render(); } } }, "Back"),
+      el("button", { class: "btn ghost", onclick: () => { if (S.ans[it.id]) { S.i = Math.min(S.i + 1, ITEMS.length); save(); render(); } } }, "Next")));
+}
+
+function block() {
+  const q = s => /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""').replace(/\n/g, " ") + '"' : s;
+  return ["CVL-ERRORS v1", "labeler: " + S.who, ...ITEMS.map(it => [it.id, S.ans[it.id].label, q(S.ans[it.id].note || "")].join(",")), "END"].join("\n");
+}
+
+function finish() {
+  const missing = ITEMS.findIndex(it => !S.ans[it.id]);
+  if (missing !== -1) { S.i = missing; save(); return question(); }
+  const text = block(), ta = el("textarea", { readonly: "" }); ta.value = text;
+  const msg = el("span", { class: "mute" });
+  const copy = async () => { try { await navigator.clipboard.writeText(text); msg.textContent = " copied"; } catch (e) { ta.select(); msg.textContent = " select all and copy"; } };
+  const kids = [el("button", { class: "btn", onclick: copy }, "Copy")];
+  if (navigator.share) kids.push(el("button", { class: "btn ghost", onclick: () => navigator.share({ text }).catch(() => {}) }, "Send"));
+  app.replaceChildren(
+    el("h1", null, "Done. Thank you."),
+    el("p", null, "Send this text block to Andre (paste it in the group chat or an email). It is everything he needs."),
+    ta, el("div", { class: "row", style: "justify-content:flex-start;margin-top:10px" }, ...kids, msg),
+    el("p", { style: "margin-top:18px" }, el("button", { class: "btn ghost", onclick: () => { S.i = 0; save(); render(); } }, "Review my labels")));
+}
+
+function render() { if (!S.who) return start(); if (S.i >= ITEMS.length) return finish(); question(); }
+document.addEventListener("keydown", e => { if (!S.who || S.i >= ITEMS.length || e.target.tagName === "INPUT") return; const k = "123456".indexOf(e.key); if (k !== -1) pick(LABELS[k][0]); });
+if (S.who && S.i < ITEMS.length && done() === 0) S.i = 0;
+S.who && done() ? render() : start();
+</script></body></html>

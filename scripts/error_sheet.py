@@ -1,6 +1,8 @@
 """Error analysis: a sheet of generated names to label by hand, and the table that comes out of it.
 
     python scripts/error_sheet.py make       # writes outputs/error_analysis/sheet.csv (+ key.csv, not committed)
+    python scripts/error_sheet.py page       # writes outputs/error_analysis/label_app.html, a click-through page
+    python scripts/error_sheet.py import F   # the page's result text (file, or - for stdin) -> label column of sheet.csv
     python scripts/error_sheet.py analyze    # after labeling: writes results/error_analysis.md
 
 The names come from the lowest-loss checkpoint of every medium run (both architectures,
@@ -75,6 +77,49 @@ def make() -> None:
     print(d["ruling"].value_counts().to_string())
 
 
+def page() -> None:
+    """One self-contained HTML page that shows the sheet one name at a time (hosted on GitHub Pages)."""
+    import json
+    sheet = pd.read_csv(OUT / "sheet.csv", keep_default_na=False)
+    items = [{"id": int(r.id), "name": r.name_, "near": r.nearest_training_name}
+             for r in sheet.rename(columns={"name": "name_"}).itertuples()]
+    html = (Path(__file__).resolve().parent / "error_label_page.html").read_text(encoding="utf-8")
+    assert html.count("/*ITEMS*/[]") == 1
+    (OUT / "label_app.html").write_text(html.replace("/*ITEMS*/[]", json.dumps(items, ensure_ascii=False)), encoding="utf-8")
+    print(f"{len(items)} names; page at {OUT / 'label_app.html'}")
+
+
+def parse(text: str) -> tuple[str, dict[int, tuple[str, str]]]:
+    """The page's result text -> (labeler, {id: (label, note)}). Refuses anything malformed."""
+    import csv
+    lines = [ln for ln in text.replace("\r", "").split("\n") if ln.strip()]
+    if not lines or lines[0].strip() != "CVL-ERRORS v1" or lines[-1].strip() != "END":
+        sys.exit("not a complete result block: it starts with 'CVL-ERRORS v1' and ends with 'END'")
+    if not lines[1].startswith("labeler:"):
+        sys.exit("second line should be 'labeler: <name>'")
+    who, out = lines[1].split(":", 1)[1].strip(), {}
+    for row in csv.reader(lines[2:-1]):
+        if len(row) not in (2, 3) or row[1] not in LABELS:
+            sys.exit(f"bad row: {row}")
+        out[int(row[0])] = (row[1], row[2] if len(row) == 3 else "")
+    return who, out
+
+
+def import_result(path: str | None) -> None:
+    text = sys.stdin.read() if path in (None, "-") else Path(path).read_text(encoding="utf-8")
+    who, labels = parse(text)
+    sheet = pd.read_csv(OUT / "sheet.csv", keep_default_na=False)
+    missing = sorted(set(sheet["id"]) - set(labels))
+    extra = sorted(set(labels) - set(sheet["id"]))
+    if missing or extra:
+        sys.exit(f"ids do not match the sheet: {len(missing)} missing (e.g. {missing[:5]}), {len(extra)} unknown")
+    sheet["label"] = sheet["id"].map(lambda i: labels[i][0])
+    sheet["note"] = sheet["id"].map(lambda i: labels[i][1])
+    sheet.to_csv(OUT / "sheet.csv", index=False)
+    (OUT / "labeler.txt").write_text(who + "\n", encoding="utf-8")
+    print(f"imported {len(labels)} labels from {who}: " + ", ".join(f"{k} {v}" for k, v in sheet["label"].value_counts().items()))
+
+
 def analyze() -> None:
     from scripts.summarize_runs import md_table
     sheet = pd.read_csv(OUT / "sheet.csv", keep_default_na=False)
@@ -108,5 +153,7 @@ def analyze() -> None:
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["make", "analyze"])
-    {"make": make, "analyze": analyze}[ap.parse_args().command]()
+    ap.add_argument("command", choices=["make", "page", "import", "analyze"])
+    ap.add_argument("file", nargs="?", help="for import: the result text file, or - for stdin")
+    a = ap.parse_args()
+    {"make": make, "page": page, "import": lambda: import_result(a.file), "analyze": analyze}[a.command]()
