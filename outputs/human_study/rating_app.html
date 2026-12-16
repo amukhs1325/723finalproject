@@ -155,7 +155,7 @@ function intro(){
         el("li", {text: "At the end you get a block of text. Send it to Andre."})])]),
     saved ? el("div", {class: "panel"}, [el("h2", {text: "Pick up where you left off"}),
       el("p", {class: "muted", text: saved.rater + ", item " + Math.min(saved.pos + 1, saved.seq.length) + " of " + saved.seq.length + "."}),
-      el("button", {class: "primary", id: "resume", text: "Resume", on: {click: () => { S = saved; render(); }}})]) : null,
+      el("button", {class: "primary", id: "resume", text: "Resume", on: {click: () => { S = saved; render(); }}})]) : "",
     el("div", {class: "panel"}, [el("label", {for: "rater", text: saved ? "Or start over as" : "Your first name"}), input,
       el("button", {class: saved ? "" : "primary", id: "start", text: "Start", on: {click: start}}),
       el("p", {class: "note", text: "Progress is kept in this browser, so you can close the tab and come back on the same device."})]));

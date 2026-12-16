@@ -1,0 +1,121 @@
+id,name,source,half,ngram_plausibility
+1,nzjfpg,random strings,test,0.0
+2,ugma,5-gram,calibration,0.1020671834625323
+3,ephai,real held-out,test,0.25064599483204136
+4,clinkling,5-gram,calibration,0.5626614987080103
+5,sor,bigram,calibration,0.7693798449612403
+6,natame,char-RNN,test,0.4599483204134367
+7,yalusth,bigram,test,0.18152454780361757
+8,xon,bigram,calibration,0.20284237726098192
+9,leshelmin,3-gram,calibration,0.661498708010336
+10,lveiari,bigram,calibration,0.03811369509043928
+11,anskanairrin,5-gram,test,0.3875968992248062
+12,nyevihs,shuffled letters,calibration,0.002583979328165375
+13,suskan,char-RNN,test,0.5277777777777778
+14,raharsen,char-RNN,calibration,0.5981912144702842
+15,rmeat,shuffled letters,calibration,0.028423772609819122
+16,dea,real held-out,calibration,0.5090439276485789
+17,efin,char-RNN,calibration,0.35723514211886304
+18,rezucirnajes,3-gram,calibration,0.13049095607235142
+19,gobag,5-gram,calibration,0.1111111111111111
+20,hau,real held-out,test,0.11886304909560723
+21,pnumbstrum,real held-out,calibration,0.02454780361757106
+22,yrmytrst,shuffled letters,test,0.0071059431524547806
+23,splhv,random strings,calibration,0.0012919896640826874
+24,adamand,char-RNN,test,0.6492248062015504
+25,xtorpi,3-gram,test,0.1065891472868217
+26,dbrllynzb,random strings,test,0.0
+27,limysnider,char-RNN,test,0.1078811369509044
+28,audia,5-gram,test,0.6731266149870802
+29,velliad,real held-out,test,0.6660206718346253
+30,maxon,5-gram,test,0.7235142118863049
+31,ajani,real held-out,test,0.02131782945736434
+32,firefist,char-RNN,calibration,0.4024547803617571
+33,mist-rd,char-RNN,calibration,0.013565891472868217
+34,ormyt,shuffled letters,calibration,0.10012919896640828
+35,temperance,real held-out,test,0.8003875968992248
+36,kithorgrimmirah,5-gram,test,0.8126614987080103
+37,davor,real held-out,test,0.725452196382429
+38,rlbfsu,random strings,calibration,0.0
+39,tobald,real held-out,calibration,0.5406976744186046
+40,josthand,bigram,test,0.5594315245478036
+41,enoukcdbv,random strings,test,0.0
+42,crthus,bigram,calibration,0.5872093023255814
+43,iorya,random strings,calibration,0.1937984496124031
+44,autchath,3-gram,test,0.7196382428940569
+45,arita,real held-out,calibration,0.6421188630490956
+46,nyn,char-RNN,test,0.520671834625323
+47,juwhuik,bigram,calibration,0.0071059431524547806
+48,murgor,real held-out,test,0.8236434108527132
+49,cavelius,char-RNN,calibration,0.8979328165374677
+50,valen,5-gram,test,0.9702842377260982
+51,kosef,real held-out,calibration,0.21963824289405684
+52,pharn,char-RNN,test,0.6440568475452196
+53,cefegi,bigram,test,0.03165374677002584
+54,nianya,real held-out,test,0.7228682170542635
+55,aerus,char-RNN,calibration,0.7551679586563308
+56,valindra,real held-out,calibration,0.9961240310077519
+57,jonathan,real held-out,calibration,0.8423772609819121
+58,prix,3-gram,calibration,0.5329457364341085
+59,juffine,char-RNN,test,0.5419896640826873
+60,flow,real held-out,test,0.5936692506459949
+61,hatori,real held-out,calibration,0.5161498708010336
+62,derr,char-RNN,test,0.7228682170542635
+63,aedrica,char-RNN,calibration,0.5936692506459949
+64,sayana,char-RNN,calibration,0.8397932816537468
+65,hrtax,shuffled letters,test,0.012919896640826873
+66,maelpean,5-gram,test,0.5406976744186046
+67,leorixar,5-gram,test,0.4043927648578811
+68,tirus,char-RNN,test,0.5930232558139535
+69,mdmckrx,random strings,test,0.0
+70,sarain,char-RNN,test,0.9211886304909561
+71,barindiis,char-RNN,calibration,0.4935400516795866
+72,kleemacklam,3-gram,test,0.30103359173126615
+73,erina,real held-out,calibration,0.8281653746770026
+74,veskar,3-gram,calibration,0.6162790697674418
+75,gradar,char-RNN,calibration,0.8636950904392765
+76,odragoylatrina,5-gram,test,0.479328165374677
+77,tole,bigram,calibration,0.5943152454780362
+78,amosphodeagrra,bigram,test,0.09560723514211886
+79,andro,real held-out,calibration,0.8010335917312662
+80,gura'dun,3-gram,test,0.3385012919896641
+81,yeagjd,random strings,test,0.0
+82,flema,bigram,calibration,0.312015503875969
+83,rejas,char-RNN,calibration,0.2558139534883721
+84,avenl,shuffled letters,calibration,0.2144702842377261
+85,jryin,shuffled letters,test,0.028423772609819122
+86,caineth,5-gram,calibration,0.8636950904392765
+87,str,3-gram,calibration,0.394702842377261
+88,kalandra,char-RNN,test,0.9967700258397932
+89,j'baru,char-RNN,test,0.027131782945736434
+90,enn,bigram,test,0.5264857881136951
+91,skarn,real held-out,test,0.7493540051679587
+92,ulya,5-gram,calibration,0.1834625322997416
+93,lubbrinneus,5-gram,calibration,0.6937984496124031
+94,blarg,real held-out,calibration,0.3733850129198966
+95,klaa,shuffled letters,test,0.07687338501291989
+96,etzhnen,shuffled letters,calibration,0.015503875968992248
+97,ddcumjz,random strings,calibration,0.0
+98,oghatzhan,bigram,test,0.08397932816537468
+99,sonice,3-gram,calibration,0.6705426356589147
+100,oommpeth,3-gram,test,0.16602067183462532
+101,shaksste,real held-out,test,0.2054263565891473
+102,dasa,5-gram,calibration,0.5503875968992248
+103,magwass,real held-out,calibration,0.4689922480620155
+104,luel,3-gram,test,0.6136950904392765
+105,enaretinatth,bigram,test,0.31589147286821706
+106,symphonia,real held-out,test,0.43733850129198965
+107,edras,real held-out,test,0.7015503875968992
+108,katateenill,3-gram,calibration,0.41795865633074936
+109,cose,char-RNN,test,0.41214470284237725
+110,bjbqin,random strings,calibration,0.0012919896640826874
+111,gaia,real held-out,calibration,0.38436692506459946
+112,abookain,3-gram,test,0.5801033591731266
+113,hidera,bigram,test,0.5839793281653747
+114,erebus,real held-out,calibration,0.4127906976744186
+115,bly,3-gram,test,0.2571059431524548
+116,faeryl,real held-out,calibration,0.41795865633074936
+117,dsenma,shuffled letters,test,0.014857881136950904
+118,klenkosolek,real held-out,test,0.1847545219638243
+119,dalvir,char-RNN,calibration,0.6970284237726099
+120,gully,real held-out,test,0.39341085271317827

@@ -13,3 +13,10 @@ outputs/human_study/key_*.csv
 *.tmp
 # model weights stay out of git (the bigram JSON is small and tracked)
 checkpoints/*/
+
+# Error analysis: what the scorer said about each name. The labeler must not open it first.
+outputs/error_analysis/key.csv
+
+# Second rating round: where each name came from. Raters must not open it.
+outputs/human_study/round2/key.csv
+outputs/human_study/round2/analysis.csv

@@ -55,7 +55,17 @@ def char_rnn_names(rng: random.Random) -> list[str]:
     return rng.sample(names, N)
 
 
-def main():
+def scored(name_lists, scorer, fill_judge: bool) -> list[dict]:
+    """Each list scored like a checkpoint (scripts/eval_checkpoint.score_batches). After the scorer
+    freezes this needs judge ratings for a sample of each list: pass --fill-judge once."""
+    from scripts.eval_checkpoint import score_batches
+    out = score_batches(name_lists, scorer, fill_judge=fill_judge, quiet=True)
+    if any(r is None for r in out):
+        sys.exit("some names have no judge rating yet; rerun with --fill-judge")
+    return out
+
+
+def main(fill_judge: bool = False) -> None:
     rng = random.Random(723)
     train, test = load_split("train"), load_split("test")
     scorer = default_scorer()
@@ -77,7 +87,7 @@ def main():
     rows = []
     for label, names in sets.items():
         (OUT / "samples" / f"{label.replace(' ', '_')}.txt").write_text("\n".join(names) + "\n")
-        r = scorer.score(names)
+    for label, r in zip(sets, scored(list(sets.values()), scorer, fill_judge)):
         rows.append({"set": label, **r})
         print(f"scored {label}")
     df = pd.DataFrame(rows)
@@ -92,13 +102,11 @@ def main():
 
     # Plumbing test for Fig. 1: n-gram order stands in for training step.
     # NOT a result: the order-3 model is judged by the order-3 reference.
-    sweep = []
     val = load_split("val")
-    for k in range(1, 8):
-        lm = CharNGram(k).fit(train)
-        names = [lm.sample(rng) for _ in range(N)]
-        sweep.append({"step": k, "val_loss": math.log(lm.perplexity(val)),
-                      **scorer.score(names)})
+    orders = {k: CharNGram(k).fit(train) for k in range(1, 8)}
+    draws = [[lm.sample(rng) for _ in range(N)] for lm in orders.values()]
+    sweep = [{"step": k, "val_loss": math.log(lm.perplexity(val)), **r}
+             for (k, lm), r in zip(orders.items(), scored(draws, scorer, fill_judge))]
     sw = pd.DataFrame(sweep)
     sw.to_csv(OUT / "ngram_order_sweep.csv", index=False)
     print("\nn-gram order sweep (plumbing test, not a result):")
@@ -110,4 +118,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(fill_judge="--fill-judge" in sys.argv)
