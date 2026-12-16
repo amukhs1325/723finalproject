@@ -1,7 +1,8 @@
 # Report outline
 
 Content for each section of the final report, as fragments. Generated with Claude from the
-project's code and results on 2 December 2026.
+project's code and results on 2 December 2026; last updated 15 December with the second rating
+round and the error analysis labels.
 
 **How to use it** (the course rule, restated from `docs/work_split.md`): the owner of a section
 writes it from these fragments in their own words. Nothing here is pasted into Overleaf, and
@@ -27,7 +28,8 @@ least 10 papers cited, several tables and plots, due Friday 18 December.
 | Tab. 4 | post-training gain under each version, with validation loss before and after | `results/recovery.md`, first table | Approach |
 | Tab. 5 | every arm under the base version: start, decoding, first pass, fresh samples, control | `results/recovery.md`, "Every arm" | Approach |
 | Tab. 6 | human agreement, judge against humans | `outputs/human_study/analysis.json` after the freeze | Dataset (annotation) |
-| Tab. 7 | error analysis: scorer ruling against hand label | `results/error_analysis.md` after labeling | Error analysis |
+| Tab. 7 | error analysis: scorer ruling against hand label | `results/error_analysis.md` | Error analysis |
+| Tab. 8 | second rating round: per source, share people accept against share the judge accepts, creativity by each | `results/round2.md` | Approach (post-training) or Error analysis |
 
 ---
 
@@ -41,8 +43,10 @@ least 10 papers cited, several tables and plots, due Friday 18 December.
 * three findings to announce
   * during pretraining, the lowest-loss checkpoint is as creative as any checkpoint, for LSTM and transformer, at three sizes; what destroys creativity is training past it
   * loss still is not the score: two checkpoints with the same validation loss differ by up to 0.2 in creativity; the LSTM reaches lower loss than the transformer and is not more creative
-  * optimizing the score directly, starting from the lowest-loss model, raises creativity from about 0.70 to 0.78 to 0.84 and roughly doubles two stricter versions, while validation loss goes from 2.4 to 3.0 or more
-* caveat to state up front: after post-training only the automatic judge has graded the names; the names get longer and use more apostrophes
+  * optimizing the score directly, starting from the lowest-loss model, raises creativity as the judge counts it from about 0.70 to 0.78 to 0.84 and roughly doubles two stricter versions, while validation loss goes from 2.4 to 3.0 or more
+  * a blind human rating of those post-trained names does not confirm the gain: creativity by a person's ratings is 0.69 at the start, 0.56 after 64 rounds of the base filter, 0.27 and 0.07 for the two originality filters (one rater, 30 names per source)
+* how the third and fourth fit together: the model learned what the automatic judge accepts, and the judge accepts things people do not (apostrophes and hyphens above all)
+* caveat to state up front: the human check after post-training is one rater; the names get longer and use more apostrophes
 
 ## 2. Proposed vs. accomplished
 
@@ -103,7 +107,7 @@ Annotation (required: who, how, agreement):
 * mean rating by source, human / judge: real held-out 3.54 / 4.43; char-RNN 3.59 / 4.43; 5-gram 3.02 / 3.96; 3-gram 2.58 / 3.39; bigram 2.27 / 3.32; shuffled 2.03 / 2.58; random strings 1.43 / 1.68 (judge rates higher than we do across the board, same ordering)
 * pairs task, three raters, Krippendorff's alpha (nominal) 0.41; share of pairs called the same name: respelling 0.83, near copy 0.40, derived 0.08, under the spelling threshold 0.13, under the meaning threshold 0.13, distant 0.00
   * reading: the sound rule matches what we call the same name; the embedding (derived) rule does not
-* round 2 (pending): 180 names from the lowest-loss model, its best decoding setting and four post-trained models, same question, blind; `results/round2.md` when rated
+* round 2: 180 names, 30 each from the lowest-loss model, its best top-p setting, the base filter after 4 and 64 rounds, the atypical filter and the no-splice filter after 64 rounds; same question and scale, sources mixed and hidden; one rater (Andre); 10 names shown twice, same rating 70%, within one point 90%; median 1.4 s per name; `results/round2.md`; results in section 6
 * error analysis labels: 150 names labeled by hand, section 7
 
 ## 5. Baselines
@@ -161,6 +165,14 @@ Post-training (Fig. 2, Tab. 4, Tab. 5)
 * not reciting: training-name copies to zero; 2% of samples repeat a name the run trained on; gain almost unchanged when those are excluded; about 8,000 distinct creative names in 10,000 samples against about 7,000
 * against decoding: clearly above top-p for the LSTM (0.837 against 0.749), level for the transformer (0.783 against 0.777)
 * predictions: gain with higher loss, control does not gain, gain survives the guards: held for all three versions; beats decoding, beats the first single-round attempt: LSTM only
+* second rating round (Tab. 8, `results/round2.md`), share of names accepted, person / judge: lowest-loss 0.80 / 0.77; best top-p 0.80 / 0.97; base 4 rounds 0.63 / 0.83; base 64 rounds 0.57 / 0.83; atypical 64 rounds 0.27 / 0.77; no-splice 64 rounds 0.07 / 0.67
+  * standard error of the person's share 0.05 to 0.09 per source (30 names each)
+  * creativity (novel share times accepted share), person / judge on the same names: 0.69 / 0.66; 0.67 / 0.81; 0.59 / 0.77; 0.56 / 0.82; 0.27 / 0.76; 0.07 / 0.67
+  * the judge and the person agree at the start (difference 0.03) and drift apart with post-training (0.20, 0.27, 0.50, 0.60)
+  * base filter: 0.69 to 0.56 is inside the noise of 30 names per source, so "no gain seen by a person", not "a loss"; the two originality filters are clearly lower
+  * names with an apostrophe or hyphen (31 of 180): person accepts 0.00, mean rating 1.00; judge accepts 0.94; without one: 0.63 against 0.78
+  * across all 180 names: Spearman between the person and the judge 0.48, same yes/no on 62% (0.77 Spearman on the round-1 test half, which had no post-trained names)
+  * limits of this check: one rater, who knew the hypothesis but not the source of any name; 30 names per source
 * first attempt, kept in the report as a negative result: one round on a fixed set of 9,000 own samples, stopped at the lowest held-out loss, moved creativity by 0.02 to 0.05
 
 Files, libraries, compute
@@ -173,12 +185,18 @@ Files, libraries, compute
 
 ## 7. Error analysis (required: 100 to 200 examples by hand)
 
-* 150 names from the lowest-loss medium checkpoints, sampled across the scorer's rulings (copy 10, respelling 25, near copy 25, derived 25, novel but implausible 35, creative 30), labeled blind as good / variant / fragment / gibberish / real-world name / other *(pending: `outputs/error_analysis/sheet.csv`, then `python scripts/error_sheet.py analyze`)*
-* to report: the ruling-by-label table; where the labeler disagrees with each ruling; examples of names scored creative that are not, and of names rejected that are fine
+* 150 names from the lowest-loss medium checkpoints, sampled across the scorer's rulings (copy 10, respelling 25, near copy 25, derived 25, novel but implausible 35, creative 30), labeled as good / variant / fragment / gibberish / real-world name / other without seeing the scorer's ruling, with the closest training name shown; one labeler (Andre); `results/error_analysis.md` (Tab. 7)
+* totals: good 101, gibberish 30, variant 18, real-world 1
+* labeler agrees with the ruling: copy 10 of 10; creative 24 of 30; implausible 22 of 35; respelling 5 of 25; near copy 1 of 25; derived 1 of 25
+* main disagreement: 64 of the 75 names ruled respelling, near copy or derived were labeled good; examples `danisa` (near danica), `odrian` (near adrian), `havon` (near davon), `kelys` (near kelos), `jyra` (near kyra)
+  * reading: the scorer's bar for "new" is stricter than a person's; its creativity rate is a lower bound on what a person would call new and good
+  * same direction as the pairs task for the embedding rule (derived: 0.08 called the same name); for respelling the pairs task had 0.83 called the same name, the labels only 5 of 25, so the two tasks disagree there and that goes in as stated
+* ruled implausible, labeled good, 13 of 35: `king`, `allien`, `havne`, `giph`, `vompayre`
+* scored creative, labeled otherwise, 6 of 30: `ahangir`, `yliedrum`, `'arkuus`, `tr'gadin`, `urtryah` (gibberish), `edryn` (variant of edren)
 * known weak points to check against the labels: the embedding rule (both raters reject it in the pairs task); short names (every real 3-letter name is one edit from a training name); real-world names that are not in the training set
 * what post-training does to the names: mean length 6.3 → about 8 (base), 7.2 (atypical), 9.3 to 10.1 (no splice); the originality arms lean on apostrophes and hyphens (`kah'gi'aa`, `toa'utu`, `zomu'-udea`)
 * the student against the judge: 0.94 by the student's count, 0.84 and 0.78 by the judge's; the gap grew from 0.06 to 0.10 and 0.16 over 64 rounds
-* round 2 ratings, when in: share of names people accept per source against the share the judge accepts; names with apostrophes or hyphens separately
+* round 2 as error analysis of the judge: it accepts 94% of names with an apostrophe or hyphen, the rater 0%; that single blind spot accounts for most of the gap on the two originality filters
 
 ## 8. Contributions of group members
 
@@ -192,9 +210,11 @@ Facts to draw on (each of us writes our own):
 ## 9. Conclusion
 
 * for these models and this score, stopping at the lowest validation loss gives as creative a model as any point of pretraining
-* that is a statement about where likelihood training goes, not a ceiling: optimizing the score directly finds more creative models at clearly higher loss
-* the more the score asks for originality, the larger the gain and the larger the loss paid
-* limits: one dataset, small models, one judge model; moderate rater agreement (alpha 0.50) and one rater with low self-consistency; post-trained names graded by the judge only until round 2 is in; a model trained against a learned filter learns the filter
+* optimizing the score directly finds models the automatic score rates higher, at clearly higher loss
+* a blind human rating does not see that gain; for the originality filters it sees much worse names
+* so two things came apart in this project, not one: loss from the creativity score, and the creativity score from human judgment once a model is trained against it
+* the more the score asks for originality, the larger the gain by the judge, the larger the loss paid, and the larger the gap to the human rating
+* limits: one dataset, small models, one judge model; moderate rater agreement (alpha 0.50) and one rater with low self-consistency; round 2 and the error labels each come from one person; 30 names per source in round 2; a model trained against a learned filter learns the filter
 * what we would do next: human ratings in the loop; a filter the model cannot satisfy with punctuation; larger models; a second domain
 
 ## 10. AI Disclosure
@@ -211,5 +231,6 @@ Facts to draw on (each of us writes our own):
 Frozen 13 December 2026, three raters, cut 3.0 (the same value as the provisional cut).
 `results/summary.md`, `results/sensitivity*.md` and `results/recovery.md` were regenerated and
 did not change. The control sets and the bigram baseline did change, because they were scored
-with the 3-gram before and with the judge now (section 5 has the new values). Still open:
-`results/round2.md` (second rating round) and `results/errors.md` (error analysis).
+with the 3-gram before and with the judge now (section 5 has the new values). Added 15 December:
+`results/round2.md` (second rating round, one rater) and `results/error_analysis.md` (150 labels,
+one labeler). Nothing in the scorer or the other tables changed.
